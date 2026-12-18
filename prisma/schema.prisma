@@ -32,6 +32,26 @@ enum PaymentStatus {
   CANCELLED
 }
 
+enum DeliveryMethod {
+  STANDARD
+  EXPRESS
+  PICKUP
+}
+
+enum ReturnStatus {
+  NONE
+  REQUESTED
+  APPROVED
+  REJECTED
+}
+
+enum InventoryReason {
+  ORDER
+  CANCELLATION
+  RETURN
+  ADJUSTMENT
+}
+
 enum CollectionStatus {
   OWNED
   BUILDING
@@ -44,25 +64,28 @@ enum ArticleType {
 }
 
 model User {
-  id            String      @id @default(cuid())
-  name          String
-  email         String      @unique
-  phone         String      @default("")
-  role          Role        @default(CUSTOMER)
-  disabled      Boolean     @default(false)
-  passwordHash  String
-  emailVerified DateTime?
-  image         String?
-  createdAt     DateTime    @default(now())
-  updatedAt     DateTime    @updatedAt
-  accounts      Account[]
-  sessions      Session[]
-  addresses     Address[]
-  cart          Cart?
-  orders        Order[]
-  reviews       Review[]
-  wishlist      Wishlist[]
-  collection    Collection?
+  id                   String                @id @default(cuid())
+  name                 String
+  email                String                @unique
+  phone                String                @default("")
+  role                 Role                  @default(CUSTOMER)
+  disabled             Boolean               @default(false)
+  passwordHash         String
+  emailVerified        DateTime?
+  image                String?
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  accounts             Account[]
+  sessions             Session[]
+  addresses            Address[]
+  cart                 Cart?
+  orders               Order[]
+  reviews              Review[]
+  wishlist             Wishlist[]
+  collection           Collection?
+  loyaltyPoints        Int                   @default(0)
+  restockSubscriptions RestockSubscription[]
+  cartMerges           CartMerge[]
 }
 
 model Account {
@@ -105,6 +128,9 @@ model Address {
   phone     String
   city      String
   address   String
+  ward      String?
+  latitude  Float?
+  longitude Float?
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -121,6 +147,15 @@ model Cart {
   updatedAt DateTime   @updatedAt
 }
 
+model CartMerge {
+  userId    String
+  requestId String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, requestId])
+}
+
 model CartItem {
   cartId    String
   productId String
@@ -135,33 +170,39 @@ model CartItem {
 }
 
 model Product {
-  id              String                @id @default(cuid())
-  name            String
-  gradeId         String?
-  seriesId        String?
-  brandId         String
-  categoryId      String
-  price           Int
-  oldPrice        Int?
-  description     String
-  accessories     String
-  active          Boolean               @default(true)
-  preorder        Boolean               @default(false)
-  grade           Grade?                @relation(fields: [gradeId], references: [id])
-  series          Series?               @relation(fields: [seriesId], references: [id])
-  category        Category              @relation(fields: [categoryId], references: [id])
-  brand           Brand                 @relation(fields: [brandId], references: [id])
-  inventory       Inventory?
-  images          ProductImage[]
-  model           ProductModel3D?
-  specification   ProductSpecification?
-  cartItems       CartItem[]
-  orderItems      OrderItem[]
-  reviews         Review[]
-  wishlist        Wishlist[]
-  collectionItems CollectionItem[]
-  createdAt       DateTime              @default(now())
-  updatedAt       DateTime              @updatedAt
+  id                   String                @id @default(cuid())
+  name                 String
+  sku                  String                @unique @default(dbgenerated("('GF-'::text || upper(gen_random_uuid()::text))"))
+  costPrice            Int?
+  lowStockThreshold    Int                   @default(5)
+  inventoryMovements   InventoryMovement[]
+  priceHistory         PriceHistory[]
+  restockSubscriptions RestockSubscription[]
+  gradeId              String?
+  seriesId             String?
+  brandId              String
+  categoryId           String
+  price                Int
+  oldPrice             Int?
+  description          String
+  accessories          String
+  active               Boolean               @default(true)
+  preorder             Boolean               @default(false)
+  grade                Grade?                @relation(fields: [gradeId], references: [id])
+  series               Series?               @relation(fields: [seriesId], references: [id])
+  category             Category              @relation(fields: [categoryId], references: [id])
+  brand                Brand                 @relation(fields: [brandId], references: [id])
+  inventory            Inventory?
+  images               ProductImage[]
+  model                ProductModel3D?
+  specification        ProductSpecification?
+  cartItems            CartItem[]
+  orderItems           OrderItem[]
+  reviews              Review[]
+  wishlist             Wishlist[]
+  collectionItems      CollectionItem[]
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
 
   @@index([active, createdAt])
   @@index([gradeId])
@@ -244,29 +285,39 @@ model ProductSpecification {
 }
 
 model Order {
-  id                 String      @id @default(cuid())
-  requestId          String      @unique @db.Uuid
+  id                 String              @id @default(cuid())
+  requestId          String              @unique @db.Uuid
   requestFingerprint String
   userId             String?
   couponId           String?
-  couponCode         String      @default("")
+  couponCode         String              @default("")
   name               String
   phone              String
   email              String
   city               String
   address            String
+  ward               String?
+  latitude           Float?
+  longitude          Float?
+  deliveryMethod     DeliveryMethod      @default(STANDARD)
+  returnStatus       ReturnStatus        @default(NONE)
+  returnReason       String?
+  refundedAmount     Int                 @default(0)
+  loyaltyPoints      Int                 @default(0)
+  events             OrderEvent[]
+  inventoryMovements InventoryMovement[]
   note               String
-  status             OrderStatus @default(PENDING)
+  status             OrderStatus         @default(PENDING)
   subtotal           Int
   shipping           Int
   discount           Int
   total              Int
-  user               User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
-  coupon             Coupon?     @relation(fields: [couponId], references: [id], onDelete: SetNull)
+  user               User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+  coupon             Coupon?             @relation(fields: [couponId], references: [id], onDelete: SetNull)
   items              OrderItem[]
   payment            Payment?
-  createdAt          DateTime    @default(now())
-  updatedAt          DateTime    @updatedAt
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
 
   @@index([userId, createdAt])
   @@index([couponId])
@@ -280,6 +331,11 @@ model OrderItem {
   name      String
   price     Int
   quantity  Int
+  costPrice Int?
+  grade     String?
+  series    String?
+  brand     String?
+  category  String?
   order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product   Product  @relation(fields: [productId], references: [id])
   createdAt DateTime @default(now())
@@ -390,4 +446,83 @@ model RateLimit {
   updatedAt   DateTime @updatedAt
 
   @@index([windowStart])
+}
+
+model InventoryMovement {
+  id        String          @id @default(cuid())
+  delta     Int
+  balance   Int
+  reason    InventoryReason
+  productId String
+  orderId   String?
+  actorId   String?
+  createdAt DateTime        @default(now())
+  product   Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  order     Order?          @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([productId, createdAt])
+  @@index([orderId])
+}
+
+model PriceHistory {
+  id        String   @id @default(cuid())
+  productId String
+  oldPrice  Int
+  newPrice  Int
+  actorId   String?
+  createdAt DateTime @default(now())
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  targetType String
+  targetId   String
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([targetType, targetId])
+}
+
+model OrderEvent {
+  id           String        @id @default(cuid())
+  orderId      String
+  status       OrderStatus
+  returnStatus ReturnStatus?
+  actorId      String?
+  createdAt    DateTime      @default(now())
+  order        Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+}
+
+model RestockSubscription {
+  userId    String
+  productId String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([userId, productId])
+  @@index([productId])
+}
+
+model SearchQuery {
+  query     String   @id
+  count     Int      @default(1)
+  updatedAt DateTime @updatedAt
+
+  @@index([count, updatedAt])
+}
+
+model GeocodeCache {
+  key       String   @id
+  results   Json
+  expiresAt DateTime
+
+  @@index([expiresAt])
 }
