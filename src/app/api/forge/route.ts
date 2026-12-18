@@ -88,7 +88,7 @@ export async function POST(request: Request) {
     if (!input.success) throw new ApiError(400, 'Dữ liệu yêu cầu không hợp lệ.')
     const user = await sessionProfile()
     const action = input.data.action
-    const limit = action === 'register' ? 5 : action === 'password' ? 8 : action === 'checkout' ? 15 : 0
+    const limit = action === 'register' ? 5 : action === 'password' ? 8 : action === 'checkout' ? 15 : action === 'geocode' || action === 'trackSearch' ? 30 : 0
     if (limit && !await rateLimit(`forge:${action}:${user?.id ?? ip}`, limit, 60_000)) {
       throw new ApiError(429, 'Quá nhiều yêu cầu. Vui lòng thử lại sau.')
     }

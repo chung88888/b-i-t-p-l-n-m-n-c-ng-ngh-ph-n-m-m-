@@ -11,7 +11,7 @@ interface ForgeState {
   wishlist: string[]
   ready: boolean
   busy: boolean
-  changeQuantity: (product: Product, quantity: number, increment?: boolean) => Promise<void>
+  changeQuantity: (product: Pick<Product, 'id' | 'stock'>, quantity: number, increment?: boolean) => Promise<void>
   toggleWish: (id: string) => Promise<void>
   refresh: () => Promise<Snapshot>
   clearCart: () => void
@@ -27,6 +27,8 @@ export function ForgeProvider({ initial, children }: { initial: Snapshot; childr
   const [notice, notify] = useState('')
   const mutation = useRef(false)
   const merging = useRef(false)
+  const lastRefresh = useRef(0)
+  const userId = snapshot.user?.id
   const guestItems = useGuest(state => state.items)
   const guestWishlist = useGuest(state => state.wishlist)
   const items = snapshot.user ? snapshot.cart : guestItems
@@ -41,41 +43,48 @@ export function ForgeProvider({ initial, children }: { initial: Snapshot; childr
   }, [notice])
 
   async function refresh() {
+    const version = ++lastRefresh.current
     const latest = await getClientSnapshot()
-    setSnapshot(latest)
+    if (version === lastRefresh.current) setSnapshot(latest)
     return latest
   }
 
   useEffect(() => {
-    if (!ready || !snapshot.user || !guestItems.length || merging.current) return
+    if (!ready || !userId || !guestItems.length || merging.current) return
     merging.current = true
     setBusy(true)
-    void mutate('mergeCart', { items: guestItems }).then(() => {
-      useGuest.getState().setItems([])
-      return refresh()
+    const requestId = useGuest.getState().prepareMerge()
+    void mutate<{ cart: Line[] }>('mergeCart', { items: guestItems, requestId }).then(({ cart }) => {
+      if (useGuest.getState().mergeId === requestId) useGuest.getState().setItems([])
+      ++lastRefresh.current
+      setSnapshot(current => current.user?.id === userId ? { ...current, cart } : current)
     }).catch(error => notify(error.message)).finally(() => {
       merging.current = false
       setBusy(false)
     })
-  }, [ready, snapshot.user?.id, guestItems])
+  }, [ready, userId, guestItems])
 
-  async function changeQuantity(product: Product, requested: number, increment = false) {
-    if (mutation.current || merging.current) throw new Error('Giỏ hàng đang cập nhật.')
-    const existing = items.find(line => line.productId === product.id)?.quantity ?? 0
-    const quantity = Math.max(0, Math.min(product.stock, increment ? existing + requested : requested))
+  async function changeQuantity(product: Pick<Product, 'id' | 'stock'>, requested: number, increment = false) {
+    if (!ready || mutation.current || merging.current) throw new Error('Giỏ hàng đang cập nhật.')
+    if (!Number.isInteger(requested)) throw new Error('Số lượng không hợp lệ.')
+    const currentItems = userId ? items : useGuest.getState().items
+    const existing = currentItems.find(line => line.productId === product.id)?.quantity ?? 0
+    const quantity = Math.max(0, Math.min(product.stock, 999, increment ? existing + requested : requested))
     if (!quantity && requested > 0) throw new Error('Sản phẩm hiện hết hàng.')
     if (increment && quantity === existing) throw new Error('Bạn đã thêm đủ số lượng còn trong kho.')
-    const updated = items.filter(line => line.productId !== product.id)
+    const updated = currentItems.filter(line => line.productId !== product.id)
     if (quantity) updated.push({ productId: product.id, quantity })
-    if (!snapshot.user) {
+    if (updated.length > 100) throw new Error('Giỏ hàng chỉ hỗ trợ tối đa 100 loại sản phẩm.')
+    if (!userId) {
       useGuest.getState().setItems(updated)
       return
     }
     mutation.current = true
     setBusy(true)
     try {
-      await mutate('cart', { items: updated })
-      await refresh()
+      const { cart } = await mutate<{ cart: Line[] }>('cart', { items: updated })
+      ++lastRefresh.current
+      setSnapshot(current => current.user?.id === userId ? { ...current, cart } : current)
     } finally {
       mutation.current = false
       setBusy(false)
@@ -93,6 +102,7 @@ export function ForgeProvider({ initial, children }: { initial: Snapshot; childr
 
   function clearCart() {
     useGuest.getState().setItems([])
+    ++lastRefresh.current
     setSnapshot(current => ({ ...current, cart: [] }))
   }
 
