@@ -34,3 +34,15 @@ Article và Banner quản lý nội dung. Tiền nguyên VNĐ. OrderItem lưu t�
 
 ## 2.0
 Giữ PostgreSQL forge và lịch sử. Migration bổ sung, đối chiếu dữ liệu trước và sau. Giá vốn cũ chưa biết để null. Tách DB QA. Xem hợp đồng 2.0 cho các trường mới dự kiến.
+
+Migration 20261219120000_commerce_v2 chạy trong transaction và cần pg_trgm. Đã chạy thử trên forge_qa. Mỗi đơn kế thừa một OrderEvent theo updatedAt. Không suy diễn các mốc trước đó. Product có SKU duy nhất, costPrice tùy chọn và lowStockThreshold. OrderItem lưu giá vốn và phân loại khi đặt hàng. CartMerge lưu khóa đồng bộ theo tài khoản. Address và Order lưu ward và tọa độ tùy chọn.
+```mermaid
+erDiagram
+  User ||--o{ CartMerge : retries
+  User ||--o{ RestockSubscription : requests
+  Product ||--o{ RestockSubscription : alerts
+  Product ||--o{ PriceHistory : changes
+  Product ||--o{ InventoryMovement : moves
+  Order |o--o{ InventoryMovement : generates
+  Order ||--o{ OrderEvent : tracks
+```

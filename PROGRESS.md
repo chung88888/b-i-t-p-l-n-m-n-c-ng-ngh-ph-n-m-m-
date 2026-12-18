@@ -12,3 +12,7 @@ Nếu cần khởi động lại, giữ npm run db trong một terminal và npm 
 
 ## 2.0
 Checkpoint checkpoint/forge-v1-78b48bc. Đã audit và xác nhận một đơn thực trong DB hiện tại. Đã tách layout (store) và thêm Leaflet, ExcelJS. Đợt 2 theo TASKS.md. Chờ 3 worker, sau đó Admin và QA. Không dùng dữ liệu forge cho kiểm thử ghi.
+
+Commit chung 57f0eca. Orca run_f86f031bbd22 xác nhận gpt-6.2-sol medium cho forge2-ui ctx_de7b94de68bf, forge2-model ctx_0e0da35f2df4 và forge2-commerce ctx_9c21e78f5f96. Agent 3 sở hữu migration, cần kiểm tra SQL và áp dụng thử lên forge_qa trước forge. Sau khi có commit schema và một slot trống, chạy forge2-admin từ nhánh chung đã tích hợp schema. Sau khi tích hợp đủ mới chạy forge2-qa. Spec từng agent trong TASKS.md và /private/tmp/forge2-*.md. Ảnh baseline ở /private/tmp/forge2-before.
+
+Tích hợp 2.0 — đã gộp b3ac13c và f8987f6. Chạy node scripts/qa.mjs npx prisma migrate deploy thành công chỉ trên forge_qa. Trước và sau có 39 sản phẩm, 3 đơn, 4 tài khoản. Đã xác nhận 39 SKU và 3 OrderEvent. DB forge chính vẫn ở 1.0, chưa áp dụng migration. Dùng node scripts/qa.mjs npm start -- --hostname localhost --port 3100 với AUTH_URL tương ứng cho QA. Không triển khai lên forge trước khi xác nhận migration cuối cùng. Đã cài ESLint và kiểm tra script QA. Đợi slot để chạy admin, base-branch chung.
