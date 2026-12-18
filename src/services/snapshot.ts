@@ -1,4 +1,6 @@
 import { db } from '../lib/db'
+import { pickupAddress } from './delivery'
+import { geocodingEnabled } from './geocode'
 import type { Snapshot } from '../types/forge'
 import { collectionStatuses, orderInclude, productInclude, toOrder, toProduct } from './mappers'
 import { profileSelect, sessionProfile } from './session'
@@ -10,7 +12,7 @@ export async function getSnapshot(): Promise<Snapshot> {
   const activeProduct = admin ? {} : { active: true }
   const [
     products, categories, articles, banners, reviews, ratings, cart, wishlist,
-    collection, addresses, orders, customers, coupons,
+    collection, addresses, orders, customers, coupons, loyalty, restock,
   ] = await Promise.all([
     db.product.findMany({ where: activeProduct, include: productInclude, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }] }),
     db.category.findMany({ select: { id: true, name: true }, orderBy: { name: 'asc' } }),
@@ -33,12 +35,16 @@ export async function getSnapshot(): Promise<Snapshot> {
       orderBy: { createdAt: 'desc' },
     }) : [],
     user ? db.address.findMany({
-      where: { userId: user.id }, select: { id: true, name: true, phone: true, city: true, address: true },
+      where: { userId: user.id }, select: { id: true, name: true, phone: true, city: true, address: true, ward: true, latitude: true, longitude: true },
       orderBy: { createdAt: 'asc' },
     }) : [],
     user ? db.order.findMany({ where: admin ? {} : { userId: user.id }, include: orderInclude, orderBy: { createdAt: 'desc' } }) : [],
     admin ? db.user.findMany({ where: { role: 'CUSTOMER' }, select: profileSelect, orderBy: { createdAt: 'desc' } }) : [],
     admin ? db.coupon.findMany({ select: { id: true, code: true, percent: true, active: true }, orderBy: { code: 'asc' } }) : [],
+    user ? db.user.findUnique({ where: { id: user.id }, select: { loyaltyPoints: true } }) : null,
+    user ? db.restockSubscription.findMany({
+      where: { userId: user.id, product: { active: true } }, select: { productId: true },
+    }) : [],
   ])
   const averages = new Map(ratings.map(({ productId, _avg }) => [productId, _avg.rating ?? 0]))
   return {
@@ -47,5 +53,8 @@ export async function getSnapshot(): Promise<Snapshot> {
     user, cart, wishlist: wishlist.map(({ productId }) => productId),
     collection: collection.map(({ status, ...entry }) => ({ ...entry, status: collectionStatuses[status] })),
     addresses, orders: orders.map(toOrder), customers, coupons,
+    accountOrders: admin ? orders.filter(row => row.userId === user.id).map(toOrder) : undefined,
+    loyaltyPoints: loyalty?.loyaltyPoints ?? 0, restockSubscriptions: restock.map(row => row.productId),
+    pickupAddress: pickupAddress(), geocodingEnabled: geocodingEnabled(),
   }
 }

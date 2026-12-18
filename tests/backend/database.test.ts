@@ -5,7 +5,8 @@ import { db } from '../../src/lib/db'
 import { rateLimit } from '../../src/lib/rate-limit'
 import { runAction } from '../../src/services/actions'
 import { saveCart } from '../../src/services/account'
-import { checkout, quote, transitionOrder } from '../../src/services/checkout'
+import { checkout, quote, requestReturn, resolveReturn, transitionOrder } from '../../src/services/checkout'
+import { recordSearch, search } from '../../src/services/search'
 import { getSnapshot } from '../../src/services/snapshot'
 import { type Profile } from '../../src/types/forge'
 import { forgeAction, type ActionInput } from '../../src/validators/forge'
@@ -13,8 +14,8 @@ import { forgeAction, type ActionInput } from '../../src/validators/forge'
 const requested = process.env.FORGE_DB_TEST === '1'
 if (requested) {
   const url = new URL(process.env.DATABASE_URL ?? '')
-  if (url.hostname !== '127.0.0.1' || url.port !== '55439' || url.pathname !== '/forge') {
-    throw new Error('Kiểm thử tích hợp yêu cầu PostgreSQL riêng ở cổng 55439.')
+  if (url.hostname !== '127.0.0.1' || !['55439', '55449'].includes(url.port) || url.pathname !== '/forge') {
+    throw new Error('Kiểm thử tích hợp yêu cầu PostgreSQL riêng ở cổng 55439 hoặc 55449.')
   }
 }
 
@@ -24,10 +25,11 @@ vi.mock('../../src/auth', () => ({
   auth: async () => fakeSession.userId ? { user: { id: fakeSession.userId } } : null,
 }))
 
-describe.skipIf(!requested)('Forge PostgreSQL trên cổng 55439', () => {
+describe.skipIf(!requested)('Forge PostgreSQL trên cổng 55439 hoặc 55449', () => {
   const id = `test-${randomUUID()}`
   const names = { brand: id, category: id }
   const product = `${id}-kit`
+  const sku = `GF-TEST-${randomUUID().slice(0, 8).toUpperCase()}`
   const hidden = `${id}-hidden`
   const user = `${id}-customer`
   const admin = `${id}-admin`
@@ -57,6 +59,7 @@ describe.skipIf(!requested)('Forge PostgreSQL trên cổng 55439', () => {
         await tx.product.create({
           data: {
             id: productId, name: 'Mẫu kiểm thử', price, description: '', accessories: '',
+            ...(productId === product && { sku, costPrice: 450_000 }),
             category: { connect: { name: names.category } }, brand: { connect: { name: names.brand } },
             active: productId === product, inventory: { create: { stock: 3 } },
           },
@@ -68,6 +71,7 @@ describe.skipIf(!requested)('Forge PostgreSQL trên cổng 55439', () => {
   afterAll(async () => {
     try {
       await db.$transaction([
+        db.searchQuery.deleteMany({ where: { query: 'Mẫu kiểm thử' } }),
         db.order.deleteMany({ where: { items: { some: { productId: { in: [product, hidden] } } } } }),
         db.product.deleteMany({ where: { id: { in: [product, hidden] } } }),
         db.user.deleteMany({ where: { id: { in: [user, admin] } } }),
@@ -137,6 +141,55 @@ describe.skipIf(!requested)('Forge PostgreSQL trên cổng 55439', () => {
     await expect(transitionOrder(order.id, 'CANCELLED')).rejects.toMatchObject({ status: 409 })
     await transitionOrder(order.id, 'COMPLETED')
     expect(await db.payment.findUnique({ where: { orderId: order.id } })).toMatchObject({ status: 'PAID' })
+  })
+
+  it('uses indexed DB search for SKU, typos and accentless Vietnamese without hidden products', async () => {
+    const exact = await search(sku)
+    expect(exact.products[0]).toMatchObject({ id: product, sku })
+    const accentless = await search('mau kiem thu')
+    expect(accentless.products.some(result => result.id === hidden)).toBe(false)
+    expect(accentless.categories).toContain(names.category)
+    expect((await search('mau keim thu')).products[0].id).toBe(product)
+    await recordSearch('mau kiem thu')
+    expect((await search('')).popular).toContain('Mẫu kiểm thử')
+  })
+
+  it('does not reapply a guest merge after a retry', async () => {
+    const requestId = randomUUID()
+    const items = [{ productId: product, quantity: 1 }]
+    await saveCart(user, [], false)
+    await saveCart(user, items, true, requestId)
+    await saveCart(user, items, true, requestId)
+    expect(await db.cartItem.findFirst({ where: { cart: { userId: user } } })).toMatchObject({ quantity: 1 })
+  })
+
+  it('enforces ownership, server totals, purchase review eligibility and atomic returns', async () => {
+    const before = await db.inventory.findUniqueOrThrow({ where: { productId: product } })
+    const points = await db.user.findUniqueOrThrow({ where: { id: user }, select: { loyaltyPoints: true } })
+    const request = input({ deliveryMethod: 'EXPRESS', expectedTotal: 1 })
+    await expect(checkout(request, user)).rejects.toMatchObject({ status: 409 })
+    const priced = await quote(request.items, request.code, 'EXPRESS')
+    const order = await checkout({ ...request, expectedTotal: priced.total }, user)
+    expect(order).toMatchObject({ shipping: 60_000, deliveryMethod: 'EXPRESS', total: priced.total })
+    expect(await db.orderItem.findFirst({ where: { orderId: order.id } })).toMatchObject({ costPrice: 450_000, category: names.category })
+    await expect(runAction({ action: 'review', productId: product, rating: 5, body: 'Chưa mua.' }, profile(admin, 'ADMIN')))
+      .rejects.toMatchObject({ status: 403 })
+    await expect(runAction({ action: 'cancelOrder', id: order.id }, profile(admin, 'ADMIN'))).rejects.toMatchObject({ status: 404 })
+    for (const status of ['CONFIRMED', 'PACKING', 'SHIPPING', 'COMPLETED'] as const) await transitionOrder(order.id, status, admin)
+    await expect(requestReturn(order.id, admin, 'Không thuộc tài khoản.')).rejects.toMatchObject({ status: 404 })
+    await requestReturn(order.id, user, 'Hộp bị hỏng.')
+    await Promise.all([resolveReturn(order.id, 'APPROVED', admin), resolveReturn(order.id, 'APPROVED', admin)])
+    expect(await db.order.findUnique({ where: { id: order.id } })).toMatchObject({ returnStatus: 'APPROVED', refundedAmount: priced.total })
+    expect(await db.inventory.findUnique({ where: { productId: product } })).toMatchObject({ stock: before.stock, sold: before.sold })
+    expect(await db.user.findUnique({ where: { id: user } })).toMatchObject(points)
+    const events = await db.orderEvent.findMany({ where: { orderId: order.id }, orderBy: { createdAt: 'asc' } })
+    expect(events.map(event => event.returnStatus ?? event.status)).toEqual([
+      'PENDING', 'CONFIRMED', 'PACKING', 'SHIPPING', 'COMPLETED', 'REQUESTED', 'APPROVED',
+    ])
+    expect(await db.inventoryMovement.findMany({ where: { orderId: order.id }, orderBy: { createdAt: 'asc' } })).toMatchObject([
+      { reason: 'ORDER', delta: -1, balance: before.stock - 1 },
+      { reason: 'RETURN', delta: 1, balance: before.stock },
+    ])
   })
 
   it('scopes addresses, orders, moderation, and admin data to the current session', async () => {

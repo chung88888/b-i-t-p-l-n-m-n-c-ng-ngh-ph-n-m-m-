@@ -1,8 +1,9 @@
-import { shippingFee, type Line } from '../types/forge'
+import { shippingFee, type DeliveryMethod, type Line } from '../types/forge'
 import type { OrderStatus } from '@prisma/client'
 
-export function totals(subtotal: number, percent: number) {
-  const shipping = shippingFee(subtotal)
+export function totals(subtotal: number, percent: number, deliveryMethod: DeliveryMethod = 'STANDARD') {
+  const shipping = subtotal === 0 || deliveryMethod === 'PICKUP' ? 0
+    : deliveryMethod === 'EXPRESS' ? 60_000 : shippingFee(subtotal)
   const discount = Math.floor(subtotal * percent / 100)
   return { subtotal, shipping, discount, total: subtotal + shipping - discount }
 }
@@ -28,4 +29,8 @@ const nextStatus: Partial<Record<OrderStatus, OrderStatus>> = {
 export function allowedTransition(from: OrderStatus, to: OrderStatus) {
   return nextStatus[from] === to ||
     (to === 'CANCELLED' && (from === 'PENDING' || from === 'CONFIRMED' || from === 'PACKING'))
+}
+
+export function canCustomerCancel(status: OrderStatus) {
+  return status === 'PENDING' || status === 'CONFIRMED'
 }

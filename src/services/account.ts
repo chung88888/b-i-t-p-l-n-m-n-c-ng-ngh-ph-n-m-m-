@@ -31,24 +31,66 @@ export async function saveAddress(userId: string, { id, ...data }: ActionInput<'
   }
 }
 
-export async function saveCart(userId: string, items: Line[], merge: boolean) {
+async function writeCart(tx: Prisma.TransactionClient, userId: string, items: Line[], merge: boolean) {
+  const cart = await tx.cart.upsert({
+    where: { userId }, create: { userId }, update: { updatedAt: new Date() },
+    include: { items: { select: { productId: true, quantity: true } } },
+  })
+  const saved = merge ? cart.items : []
+  const productIds = [...new Set([...saved, ...items].map((line) => line.productId))]
+  const rows = await tx.inventory.findMany({
+    where: { productId: { in: productIds }, product: { active: true } },
+    select: { productId: true, stock: true },
+  })
+  const stock = new Map(rows.map((row) => [row.productId, row.stock]))
+  const merged = mergeLines(saved, items, stock)
+  if (merged.length > 100) throw new ApiError(400, 'Giỏ hàng chỉ hỗ trợ tối đa 100 loại sản phẩm.')
+  await tx.cartItem.deleteMany({ where: { cartId: cart.id } })
+  if (merged.length) await tx.cartItem.createMany({
+    data: merged.map((line) => ({ ...line, cartId: cart.id })),
+  })
+  return merged
+}
+
+export async function saveCart(userId: string, items: Line[], merge: boolean, requestId?: string) {
+  return serializable(async (tx) => {
+    if (merge && requestId) {
+      const inserted = await tx.cartMerge.createMany({ data: { userId, requestId }, skipDuplicates: true })
+      if (!inserted.count) return tx.cartItem.findMany({
+        where: { cart: { userId }, product: { active: true } },
+        select: { productId: true, quantity: true },
+      })
+    }
+    return writeCart(tx, userId, items, merge)
+  })
+}
+
+export async function reorder(userId: string, id: string) {
+  return serializable(async (tx) => {
+    const order = await tx.order.findUnique({
+      where: { id, userId },
+      select: { items: { select: { productId: true, quantity: true } } },
+    })
+    if (!order) throw new ApiError(404, 'Không tìm thấy đơn hàng.')
+    const lines = await writeCart(tx, userId, order.items, true)
+    return order.items.filter(item => !lines.some(line => line.productId === item.productId)).length
+  })
+}
+
+export async function setRestockSubscription(userId: string, productId: string, subscribed: boolean) {
   await serializable(async (tx) => {
-    const cart = await tx.cart.upsert({
-      where: { userId }, create: { userId }, update: { updatedAt: new Date() },
-      include: { items: { select: { productId: true, quantity: true } } },
+    if (!subscribed) {
+      await tx.restockSubscription.deleteMany({ where: { userId, productId } })
+      return
+    }
+    const product = await tx.product.findUnique({
+      where: { id: productId, active: true }, select: { inventory: { select: { stock: true } } },
     })
-    const saved = merge ? cart.items : []
-    const productIds = [...new Set([...saved, ...items].map((line) => line.productId))]
-    const rows = await tx.inventory.findMany({
-      where: { productId: { in: productIds }, product: { active: true } },
-      select: { productId: true, stock: true },
-    })
-    const stock = new Map(rows.map((row) => [row.productId, row.stock]))
-    const merged = mergeLines(saved, items, stock)
-    if (merged.length > 100) throw new ApiError(400, 'Giỏ hàng chỉ hỗ trợ tối đa 100 loại sản phẩm.')
-    await tx.cartItem.deleteMany({ where: { cartId: cart.id } })
-    if (merged.length) await tx.cartItem.createMany({
-      data: merged.map((line) => ({ ...line, cartId: cart.id })),
+    if (!product) throw new ApiError(404, 'Không tìm thấy sản phẩm.')
+    if (product.inventory?.stock) throw new ApiError(409, 'Sản phẩm đang có hàng.')
+    await tx.restockSubscription.upsert({
+      where: { userId_productId: { userId, productId } },
+      create: { userId, productId }, update: {},
     })
   })
 }
@@ -86,6 +128,11 @@ export async function saveCollection(userId: string, data: ActionInput<'collecti
 export async function saveReview(userId: string, { productId, rating, body }: ActionInput<'review'>) {
   await serializable(async (tx) => {
     await activeProduct(tx, productId)
+    const purchased = await tx.orderItem.findFirst({
+      where: { productId, order: { userId, status: 'COMPLETED', returnStatus: { not: 'APPROVED' }, payment: { status: 'PAID' } } },
+      select: { id: true },
+    })
+    if (!purchased) throw new ApiError(403, 'Bạn có thể đánh giá sau khi đã mua và nhận sản phẩm.')
     await tx.review.upsert({
       where: { userId_productId: { userId, productId } },
       create: { userId, productId, rating, body },

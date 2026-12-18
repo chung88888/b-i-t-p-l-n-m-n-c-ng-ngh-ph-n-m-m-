@@ -1,7 +1,7 @@
 import { db, serializable } from '../lib/db'
 import type { ActionInput } from '../validators/forge'
 
-export async function saveProduct(input: ActionInput<'product'>['data']) {
+export async function saveProduct(input: ActionInput<'product'>['data'], actorId?: string) {
   const {
     id, grade, series, brand, category, stock, images, model,
     scale, height, difficulty, detail, hours, ...fields
@@ -19,22 +19,38 @@ export async function saveProduct(input: ActionInput<'product'>['data']) {
       brandId: brandRow.id, categoryId: categoryRow.id,
     }
     const imageRows = images.map((path, position) => ({ path, position }))
+    const recordAdjustment = async (productId: string, previousStock: number) => {
+      if (previousStock !== stock) await tx.inventoryMovement.create({
+        data: { productId, actorId, reason: 'ADJUSTMENT', balance: stock, delta: stock - previousStock },
+      })
+      if (actorId) await tx.auditLog.create({
+        data: { actorId, action: id ? 'PRODUCT_UPDATE' : 'PRODUCT_CREATE', targetType: 'Product', targetId: productId },
+      })
+    }
     if (!id) {
-      await tx.product.create({
+      const product = await tx.product.create({
         data: {
           ...data, inventory: { create: { stock } }, images: { create: imageRows },
           specification: { create: specification }, ...(model ? { model: { create: { path: model } } } : {}),
         },
       })
+      await recordAdjustment(product.id, 0)
       return
     }
 
+    const previous = await tx.product.findUniqueOrThrow({
+      where: { id }, select: { price: true, inventory: { select: { stock: true } } },
+    })
     await tx.product.update({
       where: { id },
       data: {
         ...data, inventory: { upsert: { create: { stock }, update: { stock } } },
         specification: { upsert: { create: specification, update: specification } },
       },
+    })
+    await recordAdjustment(id, previous.inventory?.stock ?? 0)
+    if (previous.price !== data.price) await tx.priceHistory.create({
+      data: { productId: id, actorId, oldPrice: previous.price, newPrice: data.price },
     })
     await tx.productImage.deleteMany({ where: { productId: id } })
     await tx.productImage.createMany({ data: imageRows.map((row) => ({ ...row, productId: id })) })
