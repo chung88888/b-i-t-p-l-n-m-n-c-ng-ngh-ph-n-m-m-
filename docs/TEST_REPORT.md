@@ -14,3 +14,7 @@
 - Kiểm thử API vòng 2 trên production forge_qa đạt 1/1, bao gồm lưu và xóa yêu thích, tiến độ Hangar, kiểm tra giá lưu, phân quyền, cạnh tranh tồn kho, gửi lại đơn và hủy. Đã mở riêng các trang tài khoản, gợi ý, so sánh, bộ sưu tập, bài viết, sản phẩm và quản trị bằng Chromium. Vai trò khách chỉ thấy thông báo yêu cầu quyền tại /admin.
 - Frontend báo 10 kiểm tra giao dịch và giao diện cùng 3 kiểm tra lớp phủ và WebGL đạt. Đã sửa khoảng cách dấu tiếng Việt và độ tương phản điều khiển 3D. Xem lại ảnh cuối ở cả ba độ rộng, không tràn ngang. DOMContentLoaded trang chủ trên localhost lần lượt khoảng 359, 162, 97 ms ở 390, 834, 1440 px trong cùng phiên, có dùng cache. Chưa đo tải đồng thời hoặc mạng di động thực.
 - Impeccable CLI thiếu engine. QA dùng tiêu chí của skill để rà ảnh Chromium. Bộ lọc di động mở sẵn nên cần cuộn để xem kết quả. Chưa kiểm tra thủ công mọi tổ hợp CRUD và cấu hình sản phẩm. Các kết quả trên chỉ áp dụng cho dữ liệu mẫu.
+
+
+## 2.0
+Đã chụp baseline 69 ảnh Playwright. Xem AUDIT_REPORT.md. Chờ tích hợp để kiểm thử lại.

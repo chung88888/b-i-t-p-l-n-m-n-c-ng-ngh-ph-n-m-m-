@@ -8,3 +8,7 @@
 6. Ba worker và phiên QA dùng lại backend đều báo succeeded trong run_f86f031bbd22. Đã gộp test 75d3fa4 và 007b051. Build production và kiểm thử đạt theo docs/TEST_REPORT.md. Đã tắt máy chủ QA và chuyển sang database forge, localhost:3000 trả 37 sản phẩm cho khách.
 
 Nếu cần khởi động lại, giữ npm run db trong một terminal và npm start -- --hostname localhost trong terminal khác sau khi build. Dùng DB forge_qa riêng cho bài kiểm thử ghi dữ liệu. Các giới hạn gồm ảnh minh họa, một ảnh mỗi sản phẩm mẫu, chuyển khoản demo, bộ lọc mobile dài và chưa kiểm tra Safari hoặc GPU điện thoại thật. Đã dùng hết hai vòng kiểm tra tích hợp.
+
+
+## 2.0
+Checkpoint checkpoint/forge-v1-78b48bc. Đã audit và xác nhận một đơn thực trong DB hiện tại. Đã tách layout (store) và thêm Leaflet, ExcelJS. Đợt 2 theo TASKS.md. Chờ 3 worker, sau đó Admin và QA. Không dùng dữ liệu forge cho kiểm thử ghi.

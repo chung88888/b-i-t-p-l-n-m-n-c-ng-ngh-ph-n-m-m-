@@ -30,3 +30,7 @@ Product ||--o{ CollectionItem : saved
 ```
 Article và Banner quản lý nội dung. Tiền nguyên VNĐ. OrderItem lưu tên và giá, CollectionItem lưu giá lúc thêm. Order.requestId duy nhất. Inventory.stock có CHECK >= 0 và cập nhật có điều kiện trong transaction. Ngừng bán bằng active=false.
 
+
+
+## 2.0
+Giữ PostgreSQL forge và lịch sử. Migration bổ sung, đối chiếu dữ liệu trước và sau. Giá vốn cũ chưa biết để null. Tách DB QA. Xem hợp đồng 2.0 cho các trường mới dự kiến.
