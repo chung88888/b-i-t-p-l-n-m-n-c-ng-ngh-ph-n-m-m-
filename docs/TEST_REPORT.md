@@ -18,3 +18,6 @@
 
 ## 2.0
 Đã chụp baseline 69 ảnh Playwright. Xem AUDIT_REPORT.md. Chờ tích hợp để kiểm thử lại.
+
+- PostgreSQL forge_qa sau migration b3ac13c bảo toàn 39 sản phẩm, 3 đơn và 4 tài khoản, có 39 SKU và 3 mốc trạng thái.
+- Agent 3D báo 4/4 bài GLB và fixture SwiftShader qua cho 30b8217. Nhánh tích hợp chạy Vitest đạt 9, bỏ qua 6 ca DB mặc định. Lint riêng 3D phát hiện bốn lỗi React hooks chờ sửa. Chưa xác nhận Safari và GPU thật.
