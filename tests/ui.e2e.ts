@@ -1,4 +1,4 @@
-import { expect, test as base, type Locator, type Page } from '@playwright/test'
+import { chromium, expect, test as base, type Locator, type Page } from '@playwright/test'
 
 type Diagnostics = { errors: string[]; warnings: string[] }
 
@@ -27,6 +27,19 @@ const test = base.extend<{ diagnostics: Diagnostics }>({
 })
 
 test.use({ reducedMotion: 'reduce' })
+
+const webglTest = test.extend<{ chromiumArgs: string[] }>({
+  chromiumArgs: [[], { option: true }],
+  page: async ({ chromiumArgs, baseURL, extraHTTPHeaders, reducedMotion }, use) => {
+    const browser = await chromium.launch({ args: chromiumArgs })
+    try {
+      const page = await browser.newPage({ baseURL, extraHTTPHeaders, reducedMotion })
+      await use(page)
+    } finally {
+      await browser.close()
+    }
+  },
+})
 
 const layouts = [
   { name: 'desktop', width: 1440, height: 1000, compactMenu: false },
@@ -130,8 +143,8 @@ test('Tìm kiếm từ thanh điều hướng và lọc theo grade, kho và giá
 
   const filters = page.locator('#catalog-filters')
   const results = page.getByRole('region', { name: 'Kết quả tìm kiếm' })
-  await filters.getByLabel('Grade', { exact: true }).selectOption('HG')
-  await filters.getByLabel('Còn hàng', { exact: true }).check()
+  await filters.getByRole('combobox', { name: 'Grade', exact: true }).selectOption('HG')
+  await filters.getByRole('checkbox', { name: 'Còn hàng', exact: true }).check()
   await filters.getByRole('spinbutton', { name: 'Giá cao nhất' }).fill('500000')
   await filters.getByRole('button', { name: 'Áp dụng' }).click()
   await expect(page).toHaveURL(/grade=HG/)
@@ -199,10 +212,10 @@ test('Khách giữ giỏ khi tải lại và đặt một đơn COD có FORGE10'
   await expect(page.getByRole('heading', { name: 'Giỏ hàng đang trống' })).toBeVisible()
 })
 
-test.describe('Chromium có WebGL', () => {
-  test.use({ launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } })
+webglTest.describe('Chromium có WebGL', () => {
+  webglTest.use({ chromiumArgs: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 
-  test('Mô hình 3D tải theo yêu cầu và mở được công cụ tương tác', async ({ page }) => {
+  webglTest('Mô hình 3D tải theo yêu cầu và mở được công cụ tương tác', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 1000 })
     await visit(page, '/')
     const hero = page.getByRole('region', { name: 'Trình xem mô hình 3D' })
@@ -229,10 +242,10 @@ test.describe('Chromium có WebGL', () => {
   })
 })
 
-test.describe('Chromium không có WebGL', () => {
-  test.use({ launchOptions: { args: ['--disable-webgl'] } })
+webglTest.describe('Chromium không có WebGL', () => {
+  webglTest.use({ chromiumArgs: ['--disable-webgl'] })
 
-  test('3D giữ ảnh và giải thích fallback khi WebGL bị vô hiệu hóa', async ({ page }) => {
+  webglTest('3D giữ ảnh và giải thích fallback khi WebGL bị vô hiệu hóa', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     await visit(page, '/3d')
     const viewer = page.getByRole('region', { name: 'Trình xem mô hình 3D' })
