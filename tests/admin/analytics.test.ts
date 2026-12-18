@@ -6,7 +6,7 @@ const item = { productId: 'kit', name: 'Kit', price: 100, quantity: 2, costPrice
 const paid: ReportOrder = {
   id: '1', createdAt: new Date('2026-12-01T02:00Z'), email: 'collector@example.com', city: 'Hà Nội',
   status: 'COMPLETED', returnStatus: 'NONE', subtotal: 300, shipping: 30, discount: 30, total: 300,
-  refundedAmount: 0, payment: { method: 'COD' }, items: [item, { ...item, productId: 'tool', name: 'Kìm', price: 100, quantity: 1, category: 'Dụng cụ' }],
+  refundedAmount: 0, payment: { method: 'COD', status: 'PAID' }, items: [item, { ...item, productId: 'tool', name: 'Kìm', price: 100, quantity: 1, category: 'Dụng cụ' }],
 }
 const range = reportWindow({ preset: 'month', bucket: 'day' }, new Date('2026-12-02T02:00Z'))
 const first = new Map([[paid.email, paid.createdAt]])
@@ -28,6 +28,17 @@ describe('báo cáo quản trị', () => {
     })
     expect(result.timeline).toHaveLength(2)
     expect(result.products[0]).toMatchObject({ name: 'Kit', net: 180, units: 2 })
+  })
+
+  it('giữ số đơn hoàn thành và bỏ chuyển khoản demo chưa thanh toán khỏi số liệu tài chính', () => {
+    const unpaid = { ...paid, id: '2', email: 'bank@example.com', payment: { method: 'BANK', status: 'PENDING' } }
+    const paidBank = { ...paid, id: '3', payment: { method: 'BANK', status: 'PAID' } }
+    const result = buildSales([paid, unpaid, paidBank], first, { bucket: 'day' }, range.start, range.end)
+    expect(result.metrics).toMatchObject({
+      allOrders: 3, orders: 3, paidOrders: 2, customers: 1, gross: 600, net: 540, cost: 240, profit: 300, aov: 270,
+    })
+    expect(result.statuses).toEqual([{ name: 'COMPLETED', count: 3 }])
+    expect(result.customers).toEqual([{ name: paid.email, orders: 2, net: 540 }])
   })
 
   it('hiển thị chi phí và lợi nhuận chưa xác định khi thiếu giá vốn tại thời điểm bán', () => {
