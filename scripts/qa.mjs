@@ -10,7 +10,7 @@ const [command, ...args] = process.argv.slice(2)
 if (!command) throw new Error('Cần chỉ định lệnh kiểm thử')
 const child = spawn(command, args, {
   stdio: 'inherit',
-  env: { ...process.env, DATABASE_URL: url.href },
+  env: { ...process.env, DATABASE_URL: url.href, AUTH_URL: 'http://localhost:3100', PORT: '3100' },
 })
 child.on('exit', code => { process.exitCode = code ?? 1 })
 for (const signal of ['SIGINT', 'SIGTERM']) {

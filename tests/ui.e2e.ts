@@ -13,7 +13,7 @@ const test = base.extend<{ diagnostics: Diagnostics }>({
     })
     page.on('response', (response) => {
       const url = new URL(response.url())
-      if (url.origin === 'http://localhost:3000' && response.status() >= 400) {
+      if (url.origin === testInfo.project.use.baseURL && response.status() >= 400) {
         errors.push(`HTTP ${response.status()}: ${url.pathname}`)
       }
     })
@@ -30,11 +30,11 @@ test.use({ reducedMotion: 'reduce' })
 
 const webglTest = test.extend<{ chromiumArgs: string[] }>({
   chromiumArgs: [[], { option: true }],
-  page: async ({ chromiumArgs, baseURL, extraHTTPHeaders, reducedMotion }, use) => {
+  page: async ({ chromiumArgs, baseURL, extraHTTPHeaders, reducedMotion }, providePage) => {
     const browser = await chromium.launch({ args: chromiumArgs })
     try {
       const page = await browser.newPage({ baseURL, extraHTTPHeaders, reducedMotion })
-      await use(page)
+      await providePage(page)
     } finally {
       await browser.close()
     }

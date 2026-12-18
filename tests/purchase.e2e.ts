@@ -21,7 +21,7 @@ async function login(client: APIRequestContext, email: string, password: string)
   expect((await snapshot(client)).user?.email).toBe(email)
 }
 
-test('Phân quyền, mua đồng thời, gửi lại đơn và hoàn kho', async ({ request, playwright }) => {
+test('Phân quyền, mua đồng thời, gửi lại đơn và hoàn kho', async ({ request, playwright, baseURL }) => {
   const guest = await snapshot(request)
   expect(guest.products.length).toBeGreaterThanOrEqual(30)
   expect(guest.customers).toHaveLength(0)
@@ -43,17 +43,21 @@ test('Phân quyền, mua đồng thời, gửi lại đơn và hoàn kho', async
   const cleared = await snapshot(request)
   expect(cleared.collection).toHaveLength(0)
   expect(cleared.wishlist).toHaveLength(0)
-  const data = { ...guest.products[0], name, stock: 1, price: 100000, oldPrice: null,
+  const data = { ...guest.products[0], name, sku: 'QA-' + randomUUID().toUpperCase(),
+    costPrice: 65000, lowStockThreshold: 2, stock: 1, price: 100000, oldPrice: null,
     preorder: false, id: undefined, createdAt: undefined, rating: undefined, sold: undefined }
   expect((await send(request, 'product', { data })).status()).toBe(403)
   const admin = await playwright.request.newContext({
-    baseURL: 'http://localhost:3000', extraHTTPHeaders: { Origin: 'http://localhost:3000' }
+    baseURL, extraHTTPHeaders: { Origin: baseURL! }
   })
   await login(admin, 'admin@forge.test', process.env.DEMO_ADMIN_PASSWORD!)
   expect((await send(admin, 'product', { data })).ok()).toBeTruthy()
   const product = async () => (await snapshot(admin)).products.find(p => p.name === name)!
   const id = (await product()).id
   try {
+    const listing = (await snapshot(request)).products.find(item => item.id === id)
+    expect(listing?.sku).toBe(data.sku)
+    expect(listing).not.toHaveProperty('costPrice')
     const items = [{ productId: id, quantity: 1, price: 1 }]
     const shipping = { name, email, phone: '0900000000', city: 'Hà Nội', address: 'Địa chỉ QA', note: '' }
     const checkout = (requestId: string) => send(request, 'checkout', {
