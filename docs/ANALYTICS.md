@@ -1,0 +1,10 @@
+# Chỉ số quản trị Forge 2.0
+
+Thời gian dùng múi giờ Việt Nam; ngày kết thúc được tính trọn ngày. Đơn được quy về ngày đặt. Tuần bắt đầu thứ Hai. Khoảng 7 ngày và 30 ngày tính cả hôm nay; kỳ trước liền kề cùng số ngày. Tháng/năm đang diễn ra so với cùng số ngày từ đầu tháng/năm trước, giới hạn đến cuối kỳ trước. Tháng trước so với cả tháng liền trước.
+
+- **Tổng doanh thu hàng hóa** là giá bán nhân số lượng trong đơn hoàn thành, trước giảm giá, hoàn tiền và phí giao hàng. Đơn hủy chỉ xuất hiện trong thống kê số đơn. Doanh thu ghi nhận theo trạng thái hoàn thành, kể cả chuyển khoản demo chưa đối soát.
+- **Doanh thu thuần** trừ khuyến mãi và phần hoàn tiền thuộc hàng hóa. Phần phí giao hàng được tách theo tỷ lệ trong tổng đơn. Trả hàng đã duyệt đảo toàn bộ doanh thu thuần, lượng bán và giá vốn của đơn theo mô hình trả toàn đơn hiện tại. Giảm giá và hoàn tiền được phân bổ theo giá trị từng dòng trước khi áp dụng lọc danh mục, grade hoặc series.
+- **Giá vốn** dùng giá vốn lưu tại thời điểm đặt, nhân số lượng bán chưa trả. Khi thiếu giá vốn của một đơn vị bán ròng, giá vốn và lợi nhuận của nhóm liên quan để trống và số đơn vị thiếu được hiển thị. **Lợi nhuận gộp** bằng doanh thu thuần trừ giá vốn.
+- **Giá trị đơn trung bình** bằng doanh thu thuần chia số đơn hoàn thành trong phạm vi lọc, gồm đơn đã duyệt trả. **Khách mới** có đơn hoàn thành đầu tiên trong kỳ trên toàn cửa hàng. **Khách quay lại** đã có đơn hoàn thành trước kỳ. Email nhận hàng đã chuẩn hóa dùng để gộp đơn khách vãng lai và đơn có tài khoản.
+- **Kho hiện tại** chỉ tính SKU đang bán. Hết hàng là tồn bằng 0; sắp hết là tồn dương và không vượt ngưỡng SKU. Số liệu kho là ảnh chụp tại lúc tạo báo cáo, không có so sánh lịch sử. Hàng bán chậm xếp theo lượng bán ròng tăng dần trong các SKU đang bán có tồn.
+- Phân nhóm ưu tiên danh mục, grade, series và thương hiệu được lưu theo dòng đơn; dữ liệu cũ thiếu các trường này dùng phân loại hiện tại. Phương thức là phương thức thanh toán; khu vực lấy từ tỉnh/thành giao hàng ghi trên đơn.
