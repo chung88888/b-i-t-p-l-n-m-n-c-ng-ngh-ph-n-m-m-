@@ -15,5 +15,5 @@ export default async function ProductPage({ params }: Route) {
   const product = snapshot.products.find(item => item.id === id && item.active)
   if (!product) notFound()
   const related = snapshot.products.filter(item => item.active && item.id !== id && (item.series === product.series || item.grade === product.grade)).slice(0, 4)
-  return <ProductDetail product={product} related={related} />
+  return <ProductDetail key={product.id} product={product} related={related} />
 }
