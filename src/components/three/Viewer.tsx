@@ -12,7 +12,7 @@ const Scene = dynamic(() => import('./Scene'), {
 });
 
 const DEMO = '/models/kurogane-07.glb';
-const DEMO_TITLE = 'Kurogane-07 · Mô hình 3D nguyên bản';
+const DEMO_TITLE = 'Kurogane-07 · Mecha minh họa nguyên bản';
 
 export type ViewerProps = { hero?: boolean; model?: string | null; poster?: string };
 
@@ -20,10 +20,13 @@ function checkDevice() {
   try {
     const context = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: false });
     if (!context) return 'unsupported';
+    const info = context.getExtension('WEBGL_debug_renderer_info');
+    const renderer = info ? String(context.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+    const conservative = /intel|swiftshader|llvmpipe|software rasterizer/i.test(renderer);
     context.getExtension('WEBGL_lose_context')?.loseContext();
     const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-    return saveData || (memory !== undefined && memory <= 2) || navigator.hardwareConcurrency <= 2 ? 'low' : 'ready';
+    return conservative || saveData || (memory !== undefined && memory <= 2) || navigator.hardwareConcurrency <= 2 ? 'low' : 'ready';
   } catch {
     return 'unsupported';
   }
@@ -61,10 +64,13 @@ function ViewerInstance({ hero, source, poster, posterAlt, demo }: {
     updateVisibility();
     query.addEventListener('change', updateMotion);
     document.addEventListener('visibilitychange', updateVisibility);
-    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting));
-    if (root.current) observer.observe(root.current);
+    const observer = typeof IntersectionObserver === 'function'
+      ? new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting))
+      : undefined;
+    if (root.current && observer) observer.observe(root.current);
+    if (!observer) setVisible(true);
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
       query.removeEventListener('change', updateMotion);
       document.removeEventListener('visibilitychange', updateVisibility);
     };

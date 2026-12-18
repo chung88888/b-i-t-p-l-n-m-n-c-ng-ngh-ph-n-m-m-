@@ -1,6 +1,6 @@
 'use client';
 
-import { Html, OrbitControls } from '@react-three/drei';
+import { AdaptiveDpr, Html, OrbitControls } from '@react-three/drei';
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { ImageIcon, Lightbulb, Maximize, Minimize, RotateCcw, RotateCw } from 'lucide-react';
 import {
@@ -9,19 +9,26 @@ import {
 } from 'react';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MathUtils, PerspectiveCamera, Spherical, Vector3, type Group } from 'three';
-import { HOTSPOT_INFO, inspectModel, PART_NAMES, type Capabilities, type HotspotId, type PartId } from './model';
+import { applyFinish, applyLayout, HOTSPOT_INFO, inspectModel, PART_NAMES, type Capabilities, type HotspotId, type Mode, type PaintColors } from './model';
+import { BACKGROUNDS, Studio, type Background } from './Studio';
 import styles from './viewer.module.css';
 
 type LoadError = 'load' | 'renderer';
-type PaintColors = Partial<Record<PartId, string>>;
 type CameraAction = 'left' | 'right' | 'up' | 'down' | 'in' | 'out' | 'reset';
 type Controls = ComponentRef<typeof OrbitControls>;
 
-const CAMERA = { position: [7.2, 2.6, 10.1] as [number, number, number], fov: 33, near: 0.1, far: 65 };
-const PRESETS: { name: string; colors: Record<PartId, string> }[] = [
-  { name: 'Xưởng thép', colors: { head: '#c2c9d0', body: '#798693', arms: '#8797a4', legs: '#b6c1c7', armor: '#bfc9ce', weapon: '#697580' } },
-  { name: 'Đỏ oxit', colors: { head: '#646b72', body: '#414b53', arms: '#9e3337', legs: '#782a30', armor: '#aa3538', weapon: '#373f49' } },
-  { name: 'Than chì', colors: { head: '#727b87', body: '#313944', arms: '#4b5665', legs: '#3f4a57', armor: '#424d5b', weapon: '#697280' } },
+const CAMERA = { position: [7.2, 2.8, 10.7] as [number, number, number], fov: 33, near: 0.1, far: 65 };
+const MODES: { id: Mode; label: string }[] = [
+  { id: 'full', label: 'Giáp đầy đủ' },
+  { id: 'frame', label: 'Khung bên trong' },
+  { id: 'assembly', label: 'Lắp giáp' },
+  { id: 'exploded', label: 'Tách cụm' },
+  { id: 'xray', label: 'X-quang' },
+];
+const PRESETS: { name: string; colors: PaintColors; metalness: number; gloss: number }[] = [
+  { name: 'Xưởng thép', colors: { armor: '#9eafb6', frame: '#3c454b', accent: '#ce9f69' }, metalness: 0.58, gloss: 0.54 },
+  { name: 'Đỏ oxit', colors: { armor: '#9e3431', frame: '#4a5057', accent: '#dbb77b' }, metalness: 0.36, gloss: 0.64 },
+  { name: 'Than chì', colors: { armor: '#373d46', frame: '#6f777b', accent: '#d18153' }, metalness: 0.45, gloss: 0.43 },
 ];
 const KEYS: Record<string, CameraAction> = {
   ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
@@ -44,23 +51,30 @@ function RendererEvents({ onLost }: { onLost: () => void }) {
   return null;
 }
 
-function HeroFraming() {
+function Framing({ hero, spread }: { hero: boolean; spread: boolean }) {
   const camera = useThree((state) => state.camera);
   const { width, height } = useThree((state) => state.size);
   const invalidate = useThree((state) => state.invalidate);
   useEffect(() => {
     if (!(camera instanceof PerspectiveCamera) || !width || !height) return;
-    if (width >= 800) camera.setViewOffset(width, height, -width * 0.20, 0, width, height);
+    const aspect = width / height;
+    camera.zoom = Math.min(1, aspect * (spread ? 0.88 : 1.36)) * (spread ? 0.83 : 1);
+    if (hero && width >= 800) camera.setViewOffset(width, height, -width * 0.20, 0, width, height);
     else camera.clearViewOffset();
+    camera.updateProjectionMatrix();
     invalidate();
-  }, [camera, height, invalidate, width]);
+  }, [camera, height, hero, invalidate, spread, width]);
   return null;
 }
 
 type AssetProps = {
   source: string;
   colors: PaintColors;
-  exploded: number;
+  mode: Mode;
+  position: number;
+  metalness: number | undefined;
+  gloss: number | undefined;
+  opacity: number;
   reduced: boolean;
   selected: HotspotId | null;
   showHotspots: boolean;
@@ -69,50 +83,44 @@ type AssetProps = {
   onReady: (caps: Capabilities) => void;
 };
 
-function Asset({ source, colors, exploded, reduced, selected, showHotspots, onSelect, onProgress, onReady }: AssetProps) {
+function Asset({ source, colors, mode, position, metalness, gloss, opacity, reduced, selected, showHotspots, onSelect, onProgress, onReady }: AssetProps) {
   const file = useLoader(GLTFLoader, source, undefined, onProgress);
   const model = useMemo(() => inspectModel(file.scene), [file.scene]);
   const invalidate = useThree((state) => state.invalidate);
-  const amount = useRef(0);
+  const previous = useRef({ mode, position });
   const object = useRef<Group>(null);
   const anchors = useRef<Partial<Record<HotspotId, Group | null>>>({});
   const labels = useRef<Array<Group | null>>([]);
-  const showLabels = exploded >= 0.35;
+  const showLabels = mode === 'exploded' && position >= 0.35;
   const recenter = useMemo(() => model.center.clone().multiplyScalar(-1), [model]);
 
   useEffect(() => {
     onReady({
+      layered: model.layers.has('frame') && model.layers.has('armor'),
       colors: Array.from(model.paint, ([id, entries]) => ({ id, original: '#' + entries[0].original.getHexString() })),
       exploded: model.parts.map(({ label }) => label),
       hotspots: model.hotspots.map(({ id, detail }) => ({ id, detail })),
     });
     return () => {
-      for (const entries of model.paint.values()) entries.forEach(({ material }) => material.dispose());
+      model.finishes.forEach(({ material }) => material.dispose());
     };
   }, [model, onReady]);
 
   useEffect(() => {
-    for (const [id, entries] of model.paint) {
-      entries.forEach(({ material, original }) => {
-        const color = colors[id];
-        if (color) material.color.set(color);
-        else material.color.copy(original);
-      });
-    }
+    applyFinish(model, colors, metalness, gloss, mode, opacity);
+    const castShadow = mode !== 'xray' || opacity >= 0.6;
+    for (const { node } of model.parts) node.traverse((child) => { child.castShadow = castShadow; });
     invalidate();
-  }, [colors, invalidate, model]);
+  }, [colors, gloss, invalidate, metalness, mode, model, opacity]);
 
-  useEffect(() => invalidate(), [exploded, invalidate, reduced]);
+  useEffect(() => invalidate(), [invalidate, mode, position, reduced]);
 
   useFrame((_, delta) => {
-    const finish = reduced || Math.abs(amount.current - exploded) < 0.001;
-    const next = finish ? exploded : MathUtils.damp(amount.current, exploded, 12, Math.max(0.01, Math.min(delta, 0.05)));
-    if (next !== amount.current) {
-      amount.current = next;
-      model.parts.forEach(({ node, origin, offset }) => {
-        node.position.copy(origin).addScaledVector(offset, next);
-      });
-    }
+    const current = previous.current;
+    const finish = reduced || current.mode !== mode || Math.abs(current.position - position) < 0.002;
+    current.mode = mode;
+    current.position = finish ? position : MathUtils.damp(current.position, position, 22, MathUtils.clamp(delta, 0.01, 0.05));
+    applyLayout(model, mode, current.position);
     if (showHotspots) {
       model.hotspots.forEach(({ id, node }) => {
         const anchor = anchors.current[id];
@@ -179,7 +187,50 @@ export default function Scene({ source, hero, demo, reduced, economize, visible,
   const [warm, setWarm] = useState(false);
   const [colors, setColors] = useState<PaintColors>({});
   const [preset, setPreset] = useState<string>();
-  const [exploded, setExploded] = useState(0);
+  const [mode, setMode] = useState<Mode>('full');
+  const [assembly, setAssembly] = useState(0);
+  const [exploded, setExploded] = useState(100);
+  const [opacity, setOpacity] = useState(28);
+  const [metalness, setMetalness] = useState<number>();
+  const [gloss, setGloss] = useState<number>();
+  const [background, setBackground] = useState<Background>('graphite');
+  const [playing, setPlaying] = useState(false);
+  const assemblyTime = useRef(0);
+  const spread = mode === 'exploded' || mode === 'assembly';
+  const shadows = !hero && !economize;
+  const assemblyValue = mode === 'assembly' ? assembly : exploded;
+
+  useEffect(() => {
+    if (!playing || reduced || !visible) return;
+    const started = performance.now();
+    const initial = assemblyTime.current;
+    const timer = window.setInterval(() => {
+      const next = Math.min(100, initial + (performance.now() - started) / 54);
+      assemblyTime.current = next;
+      setAssembly(Math.round(next));
+      if (next === 100) setPlaying(false);
+    }, 40);
+    return () => window.clearInterval(timer);
+  }, [playing, reduced, visible]);
+
+  function stopPlayback() {
+    setPlaying(false);
+  }
+
+  function seekAssembly(value: number) {
+    stopPlayback();
+    assemblyTime.current = value;
+    setAssembly(value);
+  }
+
+  function playAssembly() {
+    if (playing) {
+      stopPlayback();
+      return;
+    }
+    if (assemblyTime.current >= 100) seekAssembly(0);
+    setPlaying(true);
+  }
   const [selected, setSelected] = useState<HotspotId | null>(null);
   const [showHotspots, setShowHotspots] = useState(true);
   const ready = capabilities !== null;
@@ -276,29 +327,30 @@ export default function Scene({ source, hero, demo, reduced, economize, visible,
         aria-label="Xoay bằng phím mũi tên, dịch chuyển bằng Shift và mũi tên, thu phóng bằng dấu cộng hoặc trừ, đặt lại bằng R">
         <div className={styles.canvas}>
           <Boundary onError={rendererError}>
-            <Canvas camera={CAMERA} dpr={economize ? 1 : [1, 1.5]} frameloop={visible ? (rotating ? 'always' : 'demand') : 'never'}
+            <Canvas camera={CAMERA} dpr={economize ? 1 : [1, 1.5]} performance={{ min: 0.74 }}
+              shadows={shadows} frameloop={visible ? (rotating ? 'always' : 'demand') : 'never'}
               gl={{ antialias: !economize, powerPreference: 'default' }}>
-              <color attach="background" args={['#10141b']} />
-              <fog attach="fog" args={['#10141b', 15, 28]} />
-              <hemisphereLight args={['#dce7ff', '#534550', warm ? 1.65 : 2.05]} />
-              <directionalLight position={[-4, 7, 5]} intensity={warm ? 2 : 2.8} color={warm ? '#ffc89b' : '#e9f2ff'} />
-              <directionalLight position={[4, 4, -5]} intensity={warm ? 4 : 2.2} color={warm ? '#ff4f38' : '#f48678'} />
-              <directionalLight position={[4, -1, 4]} intensity={0.5} color="#7898d7" />
-              <gridHelper args={[28, 32, '#51444a', '#252c37']} position={[0, -2.65, 0]} />
+              <Studio warm={warm} background={background} shadows={shadows} hero={hero} />
+              {!economize && <AdaptiveDpr />}
               <RendererEvents onLost={rendererError} />
-              {hero && <HeroFraming />}
-              <OrbitControls ref={controls} minDistance={5} maxDistance={19} minPolarAngle={0.16} maxPolarAngle={1.65}
+              <Framing hero={hero} spread={spread} />
+              <OrbitControls regress ref={controls} minDistance={5} maxDistance={19} minPolarAngle={0.16} maxPolarAngle={1.65}
                 enableDamping={!reduced} dampingFactor={0.12} autoRotate={rotating} autoRotateSpeed={0.65} enabled={ready && visible} />
               <Boundary onError={loadError}>
                 <Suspense fallback={null}>
-                  <Asset source={source} colors={colors} exploded={exploded / 100} reduced={reduced}
-                    selected={selected} showHotspots={!hero && showHotspots} onSelect={select}
+                  <Asset source={source} colors={colors} mode={mode} position={assemblyValue / 100}
+                    metalness={metalness} gloss={gloss} opacity={opacity / 100} reduced={reduced}
+                    selected={selected} showHotspots={!hero && showHotspots && mode !== 'exploded'} onSelect={select}
                     onProgress={trackProgress} onReady={setCapabilities} />
                 </Suspense>
               </Boundary>
             </Canvas>
           </Boundary>
         </div>
+        {ready && !hero && demo && <div className={styles.placard}>
+          <strong>Kurogane-07</strong>
+          <span>Mecha minh họa nguyên bản</span>
+        </div>}
         {!ready && (
           <div className={styles.message}>
             <span role="status">Đang tải mô hình 3D…</span>
@@ -306,9 +358,21 @@ export default function Scene({ source, hero, demo, reduced, economize, visible,
           </div>
         )}
       </div>
+      {!hero && ready && <div className={styles.modeRail}>
+        <span className={styles.station}>Chế độ xem</span>
+        <div className={styles.actions} role="group" aria-label="Chế độ xem 3D">
+          {MODES.filter(({ id }) => id === 'full' || capabilities.layered
+            || (id === 'exploded' && capabilities.exploded.length > 0)).map(({ id, label }) => (
+              <button key={id} type="button" aria-pressed={mode === id} onClick={() => {
+                stopPlayback();
+                setMode(id);
+              }}>{label}</button>
+            ))}
+        </div>
+      </div>}
       {ready && (
         <div className={styles.toolbar}>
-          {demo && <span className={styles.identity}>Kurogane-07 · Mô hình 3D nguyên bản</span>}
+          {hero && demo && <span className={styles.identity}>Kurogane-07 · Mecha minh họa nguyên bản</span>}
           <div className={styles.actions}>
             <button type="button" onClick={() => moveCamera('reset')}><RotateCcw aria-hidden="true" /> Đặt lại góc nhìn</button>
             {!hero && !reduced && <button type="button" onClick={() => setRotate(!rotate)} aria-pressed={rotate}>
@@ -322,18 +386,47 @@ export default function Scene({ source, hero, demo, reduced, economize, visible,
             {hero && <button type="button" onClick={onClose}><ImageIcon aria-hidden="true" /> Xem ảnh</button>}
           </div>
           {fullscreenError && <span role="status">Không thể mở toàn màn hình.</span>}
+          {!hero && <label className={styles.background}>Nền
+            <select value={background} onChange={(event) => setBackground(event.currentTarget.value as Background)}>
+              {Object.entries(BACKGROUNDS).map(([id, { label }]) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </label>}
           {!hero && <p className={styles.hint}>Kéo để xoay · Cuộn để thu phóng · Kéo chuột phải để dịch chuyển</p>}
         </div>
       )}
       {!hero && capabilities && (capabilities.colors.length > 0 || capabilities.exploded.length > 0 || capabilities.hotspots.length > 0) && (
         <div className={styles.config}>
+          {mode === 'assembly' && <fieldset>
+            <legend>Lắp giáp</legend>
+            <label className={styles.range}>Tiến độ lắp
+              <input type="range" min={0} max={100} value={assembly}
+                onChange={(event) => seekAssembly(event.currentTarget.valueAsNumber)} />
+              <output>{assembly}%</output>
+            </label>
+            {!reduced && <div className={styles.actions}>
+              <button type="button" onClick={playAssembly}>{playing ? 'Tạm dừng' : assembly === 100 ? 'Phát lại quá trình lắp' : 'Phát quá trình lắp'}</button>
+            </div>}
+            <p className={styles.annotation}>Từ giáp chân đến mô-đun và đạo cụ. Kéo thanh trượt để xem từng bước.</p>
+          </fieldset>}
+          {mode === 'xray' && <fieldset>
+            <legend>X-quang</legend>
+            <label className={styles.range}>Độ hiện của giáp
+              <input type="range" min={8} max={100} value={opacity}
+                onChange={(event) => setOpacity(event.currentTarget.valueAsNumber)} />
+              <output>{opacity}%</output>
+            </label>
+          </fieldset>}
           {capabilities.colors.length > 0 && (
             <fieldset>
               <legend>Màu từng cụm</legend>
               <div className={styles.actions}>
-                {PRESETS.map(({ name, colors: next }) => <button type="button" key={name} aria-pressed={preset === name}
-                  onClick={() => { setColors(next); setPreset(name); }}>{name}</button>)}
-                <button type="button" onClick={() => { setColors({}); setPreset(undefined); }}>Màu gốc</button>
+                {capabilities.layered && PRESETS.map(({ name, colors: next, metalness: metal, gloss: sheen }) => (
+                  <button type="button" key={name} aria-pressed={preset === name}
+                    onClick={() => { setColors(next); setMetalness(metal); setGloss(sheen); setPreset(name); }}>{name}</button>
+                ))}
+                <button type="button" onClick={() => {
+                  setColors({}); setMetalness(undefined); setGloss(undefined); setPreset(undefined);
+                }}>Màu gốc</button>
               </div>
               <div className={styles.swatches}>
                 {capabilities.colors.map(({ id, original }) => (
@@ -345,9 +438,21 @@ export default function Scene({ source, hero, demo, reduced, economize, visible,
                     }} />{PART_NAMES[id]}</label>
                 ))}
               </div>
+              {capabilities.layered && <>
+                <label className={styles.range}>Độ kim loại
+                  <input type="range" min={0} max={100} value={Math.round((metalness ?? 0.28) * 100)}
+                    onChange={(event) => { setMetalness(event.currentTarget.valueAsNumber / 100); setPreset(undefined); }} />
+                  <output>{metalness === undefined ? 'Gốc' : Math.round(metalness * 100) + '%'}</output>
+                </label>
+                <label className={styles.range}>Độ bóng
+                  <input type="range" min={0} max={100} value={Math.round((gloss ?? 0.62) * 100)}
+                    onChange={(event) => { setGloss(event.currentTarget.valueAsNumber / 100); setPreset(undefined); }} />
+                  <output>{gloss === undefined ? 'Gốc' : Math.round(gloss * 100) + '%'}</output>
+                </label>
+              </>}
             </fieldset>
           )}
-          {capabilities.exploded.length > 0 && (
+          {mode === 'exploded' && capabilities.exploded.length > 0 && (
             <fieldset>
               <legend>Sơ đồ tách cụm</legend>
               <label className={styles.range}>Mức tách cụm
@@ -360,7 +465,7 @@ export default function Scene({ source, hero, demo, reduced, economize, visible,
               </ul>
             </fieldset>
           )}
-          {capabilities.hotspots.length > 0 && (
+          {mode !== 'exploded' && capabilities.hotspots.length > 0 && (
             <fieldset>
               <legend>Điểm chú thích</legend>
               <div className={styles.actions}>
