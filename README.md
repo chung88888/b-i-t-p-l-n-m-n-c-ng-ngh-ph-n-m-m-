@@ -36,7 +36,11 @@ npm run seed
 npm run dev
 ```
 
-Truy cập http://localhost:3000. Tài khoản quản trị admin@forge.test dùng mật khẩu DEMO_ADMIN_PASSWORD trong .env. Tài khoản khách hàng customer@forge.test dùng DEMO_CUSTOMER_PASSWORD. Hai giá trị được tạo riêng khi cài đặt. Chỉ dùng tài khoản demo trong môi trường phát triển.
+Truy cập http://localhost:3000/tai-khoan. Tài khoản quản trị admin@forge.test dùng mật khẩu DEMO_ADMIN_PASSWORD trong .env. Tài khoản khách hàng customer@forge.test dùng DEMO_CUSTOMER_PASSWORD. Hai giá trị được tạo riêng khi cài đặt. Chỉ dùng tài khoản demo trong môi trường phát triển. Sau khi đăng nhập bằng tài khoản quản trị, mở /admin.
+
+Seed gồm 30 mô hình và 7 phụ kiện. Dùng FORGE10 giảm 10% giá hàng. Phí giao hàng 30.000 ₫, miễn phí từ 1.500.000 ₫ trước giảm giá. COD ghi nhận đã thanh toán khi quản trị viên chuyển đơn sang Hoàn thành. Ảnh minh họa có thể khác sản phẩm thực tế.
+
+Trong trang quản trị, dùng đường dẫn ảnh cục bộ như /images/01.webp. Để thêm góc chụp cho sản phẩm mẫu, đặt tệp như public/images/01-side.webp trước khi seed lại. Mẫu 3D Kurogane-07 là thiết kế Mecha nguyên bản dùng để minh họa. Xem [cách thay mô hình và gắn điểm tương tác](docs/3D.md).
 
 ## Kiểm tra
 
@@ -49,7 +53,13 @@ npm run build
 npm start
 ```
 
+Để chạy bài kiểm thử mua hàng, khởi động ứng dụng với database PostgreSQL thử nghiệm đã migrate và seed, sau đó chạy `npx playwright test tests/purchase.e2e.ts`. Bài kiểm thử tạo tài khoản, sản phẩm và đơn hàng. Các bài Vitest truy cập PostgreSQL yêu cầu database forge riêng trên 127.0.0.1 cổng 55439, đã migrate và seed. Đặt DATABASE_URL trỏ vào database đó khi chạy `FORGE_DB_TEST=1 npm test`.
+
 ## Tài liệu
+
+Bản cục bộ có danh mục, giỏ hàng, đặt COD, tài khoản, Hangar, so sánh, gợi ý, hướng dẫn, tin tức, Viewer và quản trị. Ảnh và GLB được quản lý bằng đường dẫn tệp cục bộ. Mỗi sản phẩm mẫu hiện có một ảnh. Chuyển khoản chỉ ghi đơn chờ thanh toán. Xem phạm vi đã kiểm tra trong báo cáo.
+
+Để kiểm tra giao diện trên database thử nghiệm, cài trình duyệt bằng `npx playwright install chromium --only-shell` rồi chạy `npx playwright test tests/ui.e2e.ts` khi ứng dụng đang chạy tại localhost:3000.
 
 - [Kiến trúc và route](docs/ARCHITECTURE.md)
 - [Sơ đồ dữ liệu](docs/DATABASE.md)

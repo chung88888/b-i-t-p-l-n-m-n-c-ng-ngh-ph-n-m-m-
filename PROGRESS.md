@@ -1,7 +1,10 @@
-# GUNDAM FORGE
-1. Đã xác định kiến trúc, ERD, thiết kế cơ bản, route và contract. Superpowers và Vercel skills không có trong danh mục.
-2. Đã cài nền Next strict, Tailwind, tạo .env và khởi động PostgreSQL 17 tại 127.0.0.1 cổng 55438. Nếu dừng, chạy npm run db. Đã merge 93eb2a8, generate Prisma Client 6.19.3, migrate deploy thành công, xác nhận 26 bảng và CHECK tồn kho. Chờ seed và API.
-3–5. Commit nền 593a17e. Orca run_f86f031bbd22 đã xác nhận ready cho forge-store ctx_cb2d2359b00b, forge-backend ctx_2cac6b1f8ca5 và forge-viewer ctx_23ffcaec3450. Chờ worker_done, tích hợp commit backend → storefront → viewer theo TASKS.md.
-6. Đã xác nhận cả ba nhánh dùng commit nền, đã cài Chromium Headless Shell cho Playwright, viết README cài đặt ban đầu. Chờ worker_done. Sau tích hợp chạy generate, migrate deploy, seed, typecheck, Vitest và build. Dùng lại forge-viewer cho QA độc lập trên bản tích hợp. Cập nhật README và báo cáo theo kết quả thật.
+# GUNDAM FORGE — bàn giao cục bộ
 
-Đã chạy đạt kiểm thử bfd3723 vòng 1 trên bản sao API và DB forge_qa riêng. Máy chủ API tạm đã dừng. Khi tích hợp xong, dùng node .env.qa.cjs npm run build và node .env.qa.cjs npm start để kiểm thử bản production với forge_qa đã seed. DB forge chính chờ npm run seed sau khi merge. Kiểm tra liên kết node_modules không được đưa vào commit của store và viewer.
+1. Đã xác định contract, kiểu dữ liệu, ERD, route và thiết kế. Superpowers và Vercel Agent Skills vắng trong môi trường.
+2. Đã tạo Next.js strict, Tailwind, Auth.js, PostgreSQL 17 cổng 55438. Migration 93eb2a8 đã áp dụng, Prisma 6.19.3 truy vấn được 26 bảng.
+3. Backend 154cfc9, storefront 8b6a516, sửa giao diện d02dd3c và d055176 đã gộp vào chung. DB forge sau seed có 37 sản phẩm, 8 grade, 9 series, 9 bài viết, 2 tài khoản, 0 đơn.
+4. Đã gộp Viewer 53d34fe, GLB Kurogane-07, ảnh dự phòng và docs/3D.md.
+5. Đã tích hợp Hangar, so sánh, gợi ý, bài viết và chuyển động.
+6. Ba worker và phiên QA dùng lại backend đều báo succeeded trong run_f86f031bbd22. Đã gộp test 75d3fa4 và 007b051. Build production và kiểm thử đạt theo docs/TEST_REPORT.md. Đã tắt máy chủ QA và chuyển sang database forge, localhost:3000 trả 37 sản phẩm cho khách.
+
+Nếu cần khởi động lại, giữ npm run db trong một terminal và npm start -- --hostname localhost trong terminal khác sau khi build. Dùng DB forge_qa riêng cho bài kiểm thử ghi dữ liệu. Các giới hạn gồm ảnh minh họa, một ảnh mỗi sản phẩm mẫu, chuyển khoản demo, bộ lọc mobile dài và chưa kiểm tra Safari hoặc GPU điện thoại thật. Đã dùng hết hai vòng kiểm tra tích hợp.

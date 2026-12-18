@@ -30,6 +30,19 @@ test('Phân quyền, mua đồng thời, gửi lại đơn và hoàn kho', async
   const password = randomUUID()
   expect((await send(request, 'register', { name, email, password })).ok()).toBeTruthy()
   await login(request, email, password)
+  const kit = guest.products.find(product => product.grade && product.stock > 1)!
+  const productId = kit.id
+  const entry = { productId, status: 'Đang lắp ráp', progress: 45, note: 'QA', price: 1 }
+  expect((await send(request, 'collection', { data: entry })).ok()).toBeTruthy()
+  expect((await send(request, 'wishlist', { productId })).ok()).toBeTruthy()
+  const saved = await snapshot(request)
+  expect(saved.collection).toEqual([{ ...entry, price: kit.price }])
+  expect(saved.wishlist).toContain(productId)
+  expect((await send(request, 'removeCollection', { productId })).ok()).toBeTruthy()
+  expect((await send(request, 'wishlist', { productId })).ok()).toBeTruthy()
+  const cleared = await snapshot(request)
+  expect(cleared.collection).toHaveLength(0)
+  expect(cleared.wishlist).toHaveLength(0)
   const data = { ...guest.products[0], name, stock: 1, price: 100000, oldPrice: null,
     preorder: false, id: undefined, createdAt: undefined, rating: undefined, sold: undefined }
   expect((await send(request, 'product', { data })).status()).toBe(403)
