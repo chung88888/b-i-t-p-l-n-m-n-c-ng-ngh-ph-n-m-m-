@@ -2,7 +2,6 @@
 
 import dynamic from 'next/dynamic'
 import Image from 'next/image'
-import Link from 'next/link'
 import { ArrowDown, ArrowRight, Box } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 import { MagneticLink } from './magnetic-link'

@@ -41,6 +41,11 @@ export function ProductDetail({ product, related }: { product: Product; related:
   const imageAlt = `${images[image]?.endsWith('-detail.webp') ? 'Chi tiết ảnh minh họa' : 'Ảnh minh họa'} ${product.name}`
   const sku = 'sku' in product && typeof product.sku === 'string' ? product.sku : ''
   const reviews = snapshot.reviews.filter(review => review.productId === product.id && review.visible)
+  const ownOrders = snapshot.user?.role === 'ADMIN' ? (snapshot.accountOrders ?? []) : snapshot.orders
+  const canReview = Boolean(snapshot.user) && ownOrders.some(order =>
+    order.status === 'Hoàn thành' && order.paymentStatus === 'PAID' && order.returnStatus !== 'APPROVED' &&
+    order.items.some(item => item.productId === product.id),
+  )
 
   async function share() {
     try {
@@ -93,7 +98,9 @@ export function ProductDetail({ product, related }: { product: Product; related:
     <section className="panel stack details-section pdp-specs"><h2>Thông số kỹ thuật</h2><dl className="spec-grid">{specs.map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{specValue(product, key)}</dd></div>)}</dl></section>
     <section className="panel stack details-section" id="danh-gia"><h2>Đánh giá</h2>
       {reviews.length ? <ul className="review-list">{reviews.map(review => <li key={review.id}><strong>{review.name}</strong><span>{review.rating}/5</span><p>{review.body}</p></li>)}</ul> : <p>Chưa có đánh giá nào.</p>}
-      {snapshot.user ? <form className="stack" onSubmit={submitReview}><label>Điểm đánh giá<select name="rating" defaultValue="5">{[5, 4, 3, 2, 1].map(number => <option key={number} value={number}>{number}/5</option>)}</select></label><label>Nhận xét<textarea name="body" required rows={3} /></label>{reviewError && <p className="form-error" role="alert">{reviewError}</p>}<div><Button type="submit" disabled={reviewBusy}>Gửi đánh giá</Button></div></form> : <Link className="text-link" href="/tai-khoan">Đăng nhập để gửi đánh giá</Link>}
+      {canReview ? <form className="stack" onSubmit={submitReview}><label>Điểm đánh giá<select name="rating" defaultValue="5">{[5, 4, 3, 2, 1].map(number => <option key={number} value={number}>{number}/5</option>)}</select></label><label>Nhận xét<textarea name="body" required rows={3} /></label>{reviewError && <p className="form-error" role="alert">{reviewError}</p>}<div><Button type="submit" disabled={reviewBusy}>Gửi đánh giá</Button></div></form> : snapshot.user
+        ? <p>Bạn có thể đánh giá sau khi đã thanh toán và nhận sản phẩm.</p>
+        : <Link className="text-link" href="/tai-khoan">Đăng nhập để gửi đánh giá</Link>}
     </section>
     {related.length > 0 && <section className="stack details-section"><h2>Có thể bạn thích</h2><div className="product-grid">{related.map(item => <ProductCard key={item.id} product={item} />)}</div></section>}
     <RecentlyViewed current={product.id} />
