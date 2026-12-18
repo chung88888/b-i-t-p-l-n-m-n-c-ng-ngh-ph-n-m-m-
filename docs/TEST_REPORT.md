@@ -21,3 +21,6 @@
 
 - PostgreSQL forge_qa sau migration b3ac13c bảo toàn 39 sản phẩm, 3 đơn và 4 tài khoản, có 39 SKU và 3 mốc trạng thái.
 - Agent 3D báo 4/4 bài GLB và fixture SwiftShader qua cho 30b8217. Nhánh tích hợp chạy Vitest đạt 9, bỏ qua 6 ca DB mặc định. Lint riêng 3D phát hiện bốn lỗi React hooks chờ sửa. Chưa xác nhận Safari và GPU thật.
+
+- UI đã tích hợp đến 12be7d3. Agent UI thử trên DB forge2_ui_qa với 44 ảnh trong /tmp/forge2-ui-integrated. Playwright chạy menu, lọc, Quick View, giỏ trượt, chi tiết, sản phẩm đã xem, FAQ và gợi ý tìm kiếm. Bước tìm kiếm mobile hết thời gian ở lượt tổng hợp và đạt khi chạy riêng. Đã kiểm tra biểu mẫu đánh giá với đơn đủ điều kiện và ba tình huống bị loại.
+- Agent commerce báo 18 bài backend đạt ở cổng 55449. Lint chung vòng 1 phát hiện lỗi hook, fixture và import. Next typegen đã tạo lại kiểu route sau khi tách layout. Chờ bản tích hợp cuối để kiểm tra lần hai.

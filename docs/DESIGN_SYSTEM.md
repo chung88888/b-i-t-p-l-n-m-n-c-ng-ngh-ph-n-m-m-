@@ -4,3 +4,7 @@ Cửa hàng tiếng Việt, VNĐ. Nền #080B10, thép #111720, chữ #F1F5F9, �
 
 ## 2.0
 Phong cách công nghiệp Nhật Bản. Phân cấp CTA rõ, điều hướng mega menu, drawer, ưu tiên sản phẩm trên mobile, tiêu đề có đủ khoảng dấu tiếng Việt, hỗ trợ bàn phím và giảm chuyển động. Admin độc lập, bảng dữ liệu ưu tiên mật độ đọc.
+
+### Thành phần 2.0
+
+Hero dùng Barlow Condensed và nền xưởng tối. Nội dung, giá và điều khiển dùng Be Vietnam Pro, nền giấy ở khu mua sắm. CTA đỏ phân cấp với hành động phụ. Menu, giỏ trượt và Quick View trả focus khi đóng. Trên màn hình hẹp, bộ lọc thu gọn và các lựa chọn có thể bỏ từng mục. Kiểm tra ở 390, 768, 1280 và 1440 px.
