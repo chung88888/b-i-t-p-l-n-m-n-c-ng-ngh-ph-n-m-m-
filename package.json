@@ -1,0 +1,49 @@
+{
+  "name": "gundam-forge",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "seed": "tsx prisma/seed.ts",
+    "db": "node scripts/db.mjs"
+  },
+  "dependencies": {
+    "next": "^16",
+    "react": "^19.2",
+    "react-dom": "^19.2",
+    "next-auth": "beta",
+    "@prisma/client": "^6.19",
+    "zod": "^4",
+    "zustand": "^5",
+    "recharts": "^3",
+    "lucide-react": "latest",
+    "three": "^0.183.0",
+    "@react-three/fiber": "^9",
+    "@react-three/drei": "^10",
+    "gsap": "^3",
+    "motion": "^12",
+    "lenis": "^1",
+    "clsx": "^2",
+    "tailwind-merge": "^3",
+    "class-variance-authority": "^0.7.1",
+    "@radix-ui/react-slot": "^1"
+  },
+  "devDependencies": {
+    "typescript": "^5.9",
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/three": "^0.183.0",
+    "prisma": "^6.19",
+    "tsx": "^4",
+    "tailwindcss": "^4",
+    "@tailwindcss/postcss": "^4",
+    "vitest": "^4",
+    "@playwright/test": "^1",
+    "embedded-postgres": "^17.0.0-beta.1",
+    "dotenv": "^17"
+  }
+}
