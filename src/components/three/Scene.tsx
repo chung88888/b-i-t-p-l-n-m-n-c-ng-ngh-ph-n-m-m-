@@ -52,10 +52,10 @@ function RendererEvents({ onLost }: { onLost: () => void }) {
 }
 
 function Framing({ hero, spread }: { hero: boolean; spread: boolean }) {
-  const camera = useThree((state) => state.camera);
+  const get = useThree((state) => state.get);
   const { width, height } = useThree((state) => state.size);
-  const invalidate = useThree((state) => state.invalidate);
   useEffect(() => {
+    const { camera, invalidate } = get();
     if (!(camera instanceof PerspectiveCamera) || !width || !height) return;
     const aspect = width / height;
     camera.zoom = Math.min(1, aspect * (spread ? 0.88 : 1.36)) * (spread ? 0.83 : 1);
@@ -63,7 +63,7 @@ function Framing({ hero, spread }: { hero: boolean; spread: boolean }) {
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
     invalidate();
-  }, [camera, height, hero, invalidate, spread, width]);
+  }, [get, height, hero, spread, width]);
   return null;
 }
 

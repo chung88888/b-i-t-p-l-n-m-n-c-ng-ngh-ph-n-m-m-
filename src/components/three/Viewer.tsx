@@ -47,14 +47,13 @@ function ViewerInstance({ hero, source, poster, posterAlt, demo }: {
   const art = useRef<HTMLDivElement>(null);
   const launchButton = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
-  const manualLaunch = useRef(false);
   const [visible, setVisible] = useState(false);
   const [tabVisible, setTabVisible] = useState(true);
   const [reduced, setReduced] = useState(true);
   const [device, setDevice] = useState<ReturnType<typeof checkDevice> | 'pending'>('pending');
-  const [enabled, setEnabled] = useState(false);
+  const [launch, setLaunch] = useState<'closed' | 'auto' | 'manual'>('closed');
   const [error, setError] = useState<'load' | 'renderer' | null>(null);
-  const active = Boolean(source && enabled && !error);
+  const active = Boolean(source && launch !== 'closed' && !error);
 
   useEffect(() => {
     const query = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -64,24 +63,31 @@ function ViewerInstance({ hero, source, poster, posterAlt, demo }: {
     updateVisibility();
     query.addEventListener('change', updateMotion);
     document.addEventListener('visibilitychange', updateVisibility);
-    const observer = typeof IntersectionObserver === 'function'
-      ? new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting))
-      : undefined;
-    if (root.current && observer) observer.observe(root.current);
-    if (!observer) setVisible(true);
     return () => {
-      observer?.disconnect();
       query.removeEventListener('change', updateMotion);
       document.removeEventListener('visibilitychange', updateVisibility);
     };
   }, []);
 
   useEffect(() => {
-    if (hero || !source || !visible || device !== 'pending') return;
-    const capability = checkDevice();
-    setDevice(capability);
-    if (capability === 'ready') setEnabled(true);
-  }, [device, hero, source, visible]);
+    let probed = false;
+    function updateVisibility(inView: boolean) {
+      setVisible(inView);
+      if (!inView || probed || hero || !source) return;
+      probed = true;
+      const capability = checkDevice();
+      setDevice(capability);
+      if (capability === 'ready') setLaunch('auto');
+    }
+
+    if (typeof IntersectionObserver !== 'function') {
+      const frame = requestAnimationFrame(() => updateVisibility(true));
+      return () => cancelAnimationFrame(frame);
+    }
+    const observer = new IntersectionObserver(([entry]) => updateVisibility(entry.isIntersecting));
+    if (root.current) observer.observe(root.current);
+    return () => observer.disconnect();
+  }, [hero, source]);
 
   useEffect(() => {
     const element = root.current;
@@ -135,9 +141,8 @@ function ViewerInstance({ hero, source, poster, posterAlt, demo }: {
     const capability = device === 'pending' || error === 'renderer' ? checkDevice() : device;
     setDevice(capability);
     if (capability === 'unsupported') return;
-    manualLaunch.current = true;
     setError(null);
-    setEnabled(true);
+    setLaunch('manual');
   }
 
   const message = device === 'unsupported' ? 'Thiết bị không hỗ trợ WebGL 2.'
@@ -156,10 +161,10 @@ function ViewerInstance({ hero, source, poster, posterAlt, demo }: {
         </div>
         {active && source && (
           <Scene source={source} hero={hero} demo={demo} reduced={reduced} economize={device === 'low'}
-            visible={visible && tabVisible} onError={setError} manualFocus={manualLaunch.current}
+            visible={visible && tabVisible} onError={setError} manualFocus={launch === 'manual'}
             onClose={() => {
               restoreFocus.current = true;
-              setEnabled(false);
+              setLaunch('closed');
             }} />
         )}
         {!active && (
