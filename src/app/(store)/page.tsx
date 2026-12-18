@@ -3,6 +3,7 @@ import { ArrowRight, Box, CreditCard, GitCompareArrows, Hammer, Truck } from 'lu
 import type { Product } from '@/types/forge'
 import { Hero } from '@/components/hero'
 import { StudioFeature } from '@/components/studio-feature'
+import { RecentlyViewed } from '@/components/recently-viewed'
 import { ProductCard, ProductImage } from '@/components/product-card'
 import { Button } from '@/components/ui/button'
 import { snapshotForRequest } from '@/features/snapshot'
@@ -43,6 +44,7 @@ export default async function Home() {
     <ProductShelf title="Dụng cụ & phụ kiện" id="phu-kien" products={accessories} href="/san-pham?accessories=1" />
     <section className="section-width home-shelf"><div className="shelf-heading"><h2>Khám phá theo series</h2></div><div className="series-links">{series.map(value => <Link key={value} href={`/san-pham?series=${encodeURIComponent(value)}`}>{value}<ArrowRight size={17} /></Link>)}</div></section>
     {snapshot.banners.some(banner => /^\/(?!\/)/.test(banner.href) || /^https?:\/\//i.test(banner.href)) && <section className="section-width home-shelf"><div className="shelf-heading"><h2>Tin từ Gundam Forge</h2></div><div className="columns">{snapshot.banners.filter(banner => /^\/(?!\/)/.test(banner.href) || /^https?:\/\//i.test(banner.href)).map(banner => <Link className="banner-link" href={banner.href} key={banner.id}><div className="product-image"><ProductImage src={banner.image} alt="" /></div><strong>{banner.title}</strong><ArrowRight size={18} /></Link>)}</div></section>}
+    <RecentlyViewed />
     <section id="chinh-sach" className="policy-strip"><div className="section-width"><h2>Giao hàng và thanh toán</h2><ul><li><Truck /><div><strong>Giao hàng toàn quốc</strong><span>Miễn phí vận chuyển từ 1.500.000 ₫.</span></div></li><li><CreditCard /><div><strong>Thanh toán linh hoạt</strong><span>COD hoặc chuyển khoản ở chế độ thử nghiệm.</span></div></li><li><Box /><div><strong>Theo dõi đơn hàng</strong><span>Xem trạng thái đơn trong tài khoản của bạn.</span></div></li></ul></div></section>
     <section className="section-width about-forge"><div><h2>Về Gundam Forge</h2><p>Gundam Forge là nơi chọn mô hình, chuẩn bị dụng cụ và theo dõi các kit bạn đang lắp. Tìm một kit phù hợp, lưu thông số để so sánh, rồi đưa mô hình đã hoàn thành vào hangar của bạn.</p></div><div className="button-row"><Button asChild variant="outline"><Link href="/so-sanh"><GitCompareArrows size={17} /> So sánh kit</Link></Button><Button asChild variant="outline"><Link href="/hangar"><Hammer size={17} /> Mở hangar</Link></Button></div></section>
   </div>
