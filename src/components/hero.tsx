@@ -9,14 +9,13 @@ import { Button } from './ui/button'
 
 const Viewer = dynamic(() => import('@/components/three/Viewer'), {
   ssr: false,
-  loading: () => <Image src="/images/hero.webp" fill preload alt="Mecha công nghiệp, ảnh minh họa" sizes="100vw" />,
+  loading: () => <div className="hero-poster-fallback"><Image src="/images/hero.webp" fill preload alt="Mecha công nghiệp, ảnh minh họa" sizes="100vw" /></div>,
 })
 
 export function Hero({ productId }: { productId?: string }) {
   const reduceMotion = useReducedMotion()
   return <section className="hero" aria-labelledby="hero-heading">
     <div className="hero-viewer"><Viewer hero model="demo" poster="/images/hero.webp" /></div>
-    <div className="hero-shade" />
     <motion.div className="hero-copy section-width" initial={reduceMotion ? false : { y: 14 }} animate={{ y: 0 }} transition={{ duration: reduceMotion ? 0 : 0.56, ease: [0.16, 1, 0.3, 1] }}>
       <h1 id="hero-heading">Lắp nên<br />huyền thoại<span>.</span></h1>
       <p>Từ kit đầu tiên đến tủ trưng bày của riêng bạn. Khám phá mô hình Gundam và dụng cụ lắp ráp.</p>
