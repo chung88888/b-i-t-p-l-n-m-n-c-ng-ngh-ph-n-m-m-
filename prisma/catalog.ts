@@ -1,0 +1,60 @@
+export const grades = ['EG', 'HG', 'RG', 'MG', 'PG', 'SD', 'FM', 'MGEX'] as const
+export const series = [
+  'Mobile Suit Gundam', 'Gundam Unicorn', 'Gundam Wing', 'Gundam SEED',
+  'Gundam SEED Destiny', 'Gundam 00', 'Iron-Blooded Orphans',
+  'The Witch from Mercury', 'Gundam SEED Freedom',
+] as const
+
+type Kit = [
+  name: string, grade: typeof grades[number], seriesIndex: number, price: number,
+  difficulty: number, detail: number, highlight: string,
+]
+export const kits: Kit[] = [
+  ['RX-78-2 Gundam', 'EG', 0, 265000, 1, 2, 'Các mảng trắng, đỏ và xanh giúp phân biệt chi tiết khi lắp.'],
+  ['Gundam Aerial', 'HG', 7, 465000, 2, 4, 'Khiên có thể tách thành các cụm GUND-BIT để đổi dáng trưng bày.'],
+  ['Freedom Gundam', 'MG', 3, 1490000, 4, 5, 'Cụm cánh bản rộng và pháo hông tạo dáng bay nổi bật.'],
+  ['Unicorn Gundam', 'RG', 1, 1280000, 4, 5, 'Bộ giáp chuyển đổi để lộ khung psycho-frame màu đỏ.'],
+  ['Wing Gundam Zero EW', 'MG', 2, 1690000, 4, 5, 'Cánh nhiều tầng tạo đường nét đặc trưng của bản Endless Waltz.'],
+  ['Gundam Barbatos', 'MG', 6, 1580000, 4, 5, 'Khung cơ khí bên trong nổi bật ở khớp vai, hông và chân.'],
+  ['Gundam Exia', 'RG', 5, 890000, 3, 4, 'Thanh GN Sword gắn ở cẳng tay và các chi tiết trong suốt tạo điểm nhấn.'],
+  ['Strike Freedom Gundam', 'MGEX', 4, 4490000, 5, 5, 'Khung ánh kim kết hợp các cụm DRAGOON trên cánh.'],
+  ['Zaku II', 'HG', 0, 429000, 2, 3, 'Thiết kế mắt đơn, khiên vai và tông xanh đặc trưng của Zeon.'],
+  ['Gundam Calibarn', 'HG', 7, 595000, 2, 4, 'Súng trường dài với cụm đẩy phía sau tạo dáng cưỡi chổi.'],
+  ['Nu Gundam', 'RG', 0, 1390000, 4, 5, 'Dãy Fin Funnel xếp lệch vai trái, tạo dáng bất đối xứng.'],
+  ['Sazabi', 'RG', 0, 1590000, 4, 5, 'Giáp đỏ nhiều lớp và ba lô lớn phù hợp với bệ trưng bày chắc chắn.'],
+  ['Justice Gundam', 'MG', 3, 1440000, 4, 4, 'Cụm Fatum-00 tháo rời để trưng bày ở tư thế bay.'],
+  ['Destiny Gundam', 'HG', 4, 590000, 2, 4, 'Cánh hiệu ứng và kiếm lớn tạo dáng hành động.'],
+  ['00 Raiser', 'PG', 5, 5690000, 5, 5, 'Cụm 0 Raiser và hai GN Drive tạo dáng trưng bày cỡ lớn.'],
+  ['Banshee Norn', 'RG', 1, 1290000, 4, 5, 'Giáp xanh đậm làm nổi khung psycho-frame màu vàng.'],
+  ['Gundam Heavyarms EW', 'MG', 2, 1190000, 3, 4, 'Các hộc giáp mở để trưng bày hệ vũ khí và súng Gatling.'],
+  ['Gundam Bael', 'FM', 6, 1080000, 3, 4, 'Hai kiếm và cánh đẩy bên vai làm nổi tông trắng xanh.'],
+  ['Gundam Schwarzette', 'HG', 7, 525000, 2, 4, 'Cụm Guardian có thể trình bày ở nhiều cấu hình.'],
+  ['Mighty Strike Freedom Gundam', 'HG', 8, 710000, 3, 4, 'Ba lô vàng trắng tạo dáng mở rộng cho mẫu SEED Freedom.'],
+  ['Guncannon', 'HG', 0, 475000, 2, 3, 'Cặp pháo vai làm nổi bật thân giáp đỏ.'],
+  ['Gouf', 'HG', 0, 455000, 2, 3, 'Mảng vai gai và roi Heat Rod tạo dáng đặc trưng.'],
+  ['Char’s Zaku II', 'SD', 0, 255000, 1, 2, 'Tỷ lệ đầu lớn và giáp đỏ làm mẫu chibi dễ nhận biết.'],
+  ['Strike Gundam', 'EG', 3, 269000, 1, 2, 'Cấu trúc lắp ghép đơn giản phù hợp với bộ kit đầu tiên.'],
+  ['Gundam Dynames', 'MG', 5, 1320000, 4, 4, 'Súng bắn tỉa GN và khiên mở hỗ trợ các tư thế ngắm thấp.'],
+  ['Shenlong Gundam EW', 'MG', 2, 1150000, 3, 4, 'Cánh tay Dragon Fang tạo điểm nhấn ở dáng tấn công.'],
+  ['Gundam Epyon', 'RG', 2, 1380000, 4, 5, 'Cánh gập và roi Heat Rod hỗ trợ dáng robot và dạng biến hình.'],
+  ['Gundam Phenex', 'HG', 1, 1090000, 3, 4, 'Giáp ánh vàng và hai đuôi Armed Armor tạo bố cục đối xứng.'],
+  ['Infinite Justice Gundam', 'HG', 4, 595000, 2, 4, 'Ba lô tách rời và các lưỡi hiệu ứng tạo tư thế linh hoạt.'],
+  ['Rising Freedom Gundam', 'SD', 8, 295000, 1, 3, 'Tỷ lệ chibi và cánh xanh phù hợp để trưng bày trên bàn nhỏ.'],
+]
+
+export const accessories = [
+  { name: 'Kìm cắt mô hình lưỡi đơn', category: 'Kìm', price: 290000,
+    description: 'Dùng để cắt sát điểm nối sau khi đã tách chi tiết khỏi vỉ bằng nhát cắt đầu tiên.' },
+  { name: 'Bút kẻ panel line xám', category: 'Bút panel', price: 87000,
+    description: 'Đầu bút nhỏ giúp làm rõ rãnh chìm trên giáp màu sáng. Thử trên một đoạn nhựa thừa trước khi kẻ.' },
+  { name: 'Sơn acrylic mô hình xám thép', category: 'Sơn', price: 145000,
+    description: 'Tông xám thép phù hợp với các mảng cơ khí cần nhấn màu. Sơn từng lớp mỏng để giữ rõ chi tiết.' },
+  { name: 'Decal nước ký hiệu kỹ thuật', category: 'Decal', price: 119000,
+    description: 'Các ký hiệu cảnh báo và mã số nhỏ để bố trí trên giáp hoặc ba lô của mô hình.' },
+  { name: 'Đế trưng bày mô hình trong suốt', category: 'Đế', price: 159000,
+    description: 'Tay đỡ chỉnh góc và độ cao cho tư thế bay. Kiểm tra đầu nối và trọng lượng của mô hình trước khi trưng bày.' },
+  { name: 'Bộ que nhám mô hình nhiều cấp', category: 'Nhám', price: 98000,
+    description: 'Dùng lần lượt từ cấp hạt thô đến mịn để xử lý vết cắt mà vẫn giữ phẳng bề mặt giáp.' },
+  { name: 'Bộ đèn LED cho mô hình', category: 'LED', price: 195000,
+    description: 'Đèn trang trí cho khoang có sẵn vị trí lắp. Kiểm tra kích thước khoang và đường đi của dây trước khi ráp.' },
+]
