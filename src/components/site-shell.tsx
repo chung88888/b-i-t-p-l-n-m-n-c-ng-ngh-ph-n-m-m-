@@ -106,7 +106,7 @@ function Navigation({ pathname }: { pathname: string }) {
         </div>
       </div>
     </header>
-    {overlay === 'search' && <Dialog title="Tìm mô hình hoặc phụ kiện" onClose={closeOverlay}><SearchPanel onClose={closeOverlay} /></Dialog>}
+    {overlay === 'search' && <Dialog title="Tìm mô hình hoặc phụ kiện" onClose={closeOverlay} initialFocus='[role="combobox"]'><SearchPanel onClose={closeOverlay} /></Dialog>}
     {overlay === 'cart' && <CartDrawer onClose={closeOverlay} />}
   </>
 }
