@@ -86,6 +86,9 @@ function CheckoutSuccess({ order, signedIn }: { order: Order; signedIn: boolean 
     <p>{localDate(new Date(order.createdAt))} · {order.status} · {money(order.total)}</p>
     <p>{order.name} · {order.phone} · {order.email}</p>
     <p>{deliveryLabels[order.deliveryMethod]} · {[order.address, order.ward, order.city].filter(Boolean).join(', ')}</p>
+    <ul className="summary-lines">{order.items.map(item =>
+      <li key={item.productId}><span>{item.quantity} × {item.name}</span><strong>{money(item.price * item.quantity)}</strong></li>
+    )}</ul>
     <p>{order.method === 'BANK' ? 'Đơn đang chờ thanh toán chuyển khoản ở chế độ thử nghiệm.' : 'Bạn sẽ thanh toán khi nhận hàng.'}</p>
     <div className="button-row">
       {signedIn && <Button asChild variant="outline"><Link href="/tai-khoan#don-hang">Xem đơn hàng</Link></Button>}
@@ -211,7 +214,7 @@ export function Checkout() {
             {deliveryOptions.map(value => <label className={styles.option} key={value}>
               <input type="radio" name="delivery" checked={value === deliveryMethod} onChange={() => setDeliveryMethod(value)} />
               <span><strong>{deliveryLabels[value]}</strong><small>{value === 'PICKUP' ? snapshot.pickupAddress
-                : `${value === 'EXPRESS' ? money(60_000) : 'Miễn phí từ 1.500.000 ₫'} · Dự kiến ${estimates[value]}`}</small></span>
+                : `${value === 'EXPRESS' ? money(60_000) : '30.000 ₫ · Miễn phí từ 1.500.000 ₫'} · Dự kiến ${estimates[value]}`}</small></span>
             </label>)}
           </fieldset>}
           {step === 3 && <fieldset className={styles.options}>

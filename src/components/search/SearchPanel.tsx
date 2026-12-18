@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react'
+import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { ArrowRight, Search, X } from 'lucide-react'
 import { mutate } from '@/features/api'
@@ -9,17 +10,34 @@ import type { SearchResponse } from '@/lib/search'
 import styles from './SearchPanel.module.css'
 
 const storageKey = 'forge-search-history'
+const historyEvent = 'forge-search-history-change'
 const empty: SearchResponse = { products: [], categories: [], popular: [] }
 
-function readHistory(): string[] {
+function historySnapshot() {
+  try { return localStorage.getItem(storageKey) ?? '[]' } catch { return '[]' }
+}
+
+function subscribeHistory(callback: () => void) {
+  window.addEventListener(historyEvent, callback)
+  window.addEventListener('storage', callback)
+  return () => {
+    window.removeEventListener(historyEvent, callback)
+    window.removeEventListener('storage', callback)
+  }
+}
+
+function readHistory(value: string): string[] {
   try {
-    const history: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '[]')
+    const history: unknown = JSON.parse(value)
     return Array.isArray(history) ? history.filter((value): value is string => typeof value === 'string' && value.length <= 100).slice(0, 6) : []
   } catch { return [] }
 }
 
 function writeHistory(history: string[]) {
-  try { localStorage.setItem(storageKey, JSON.stringify(history)) } catch { /* Storage may be unavailable. */ }
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(history))
+    window.dispatchEvent(new Event(historyEvent))
+  } catch { /* Storage may be unavailable. */ }
 }
 
 export default function SearchPanel({ onClose }: { onClose: () => void }) {
@@ -28,13 +46,13 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(-1)
-  const [history, setHistory] = useState<string[]>([])
+  const history = readHistory(useSyncExternalStore(subscribeHistory, historySnapshot, () => '[]'))
   const [response, setResponse] = useState<{ query: string; data: SearchResponse; error?: boolean }>()
   const term = query.trim()
   const result = response?.query === term ? response : undefined
   const { products, categories, popular } = result?.data ?? empty
 
-  useEffect(() => { setHistory(readHistory()); inputRef.current?.focus() }, [])
+  useEffect(() => { inputRef.current?.focus() }, [])
   useEffect(() => {
     if (term.length === 1) return
     const controller = new AbortController()
@@ -53,7 +71,7 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
 
   function go(value: string, href = `/san-pham?q=${encodeURIComponent(value)}`) {
     if (value) {
-      writeHistory([value, ...readHistory().filter(old => old.toLowerCase() !== value.toLowerCase())].slice(0, 6))
+      writeHistory([value, ...readHistory(historySnapshot()).filter(old => old.toLowerCase() !== value.toLowerCase())].slice(0, 6))
       void mutate('trackSearch', { query: value }).catch(() => undefined)
     }
     onClose()
@@ -96,7 +114,7 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
       {products.map((product, index) => <li id={`${listId}-${index}`} key={product.id} role="option" aria-selected={active === index}
         onPointerMove={() => setActive(index)} onMouseDown={event => event.preventDefault()}
         onClick={() => go(term, `/san-pham/${encodeURIComponent(product.id)}`)}>
-        {product.image ? <img src={product.image} width={56} height={56} alt="" /> : <span className={styles.placeholder}><Search size={20} /></span>}
+        {product.image ? <Image src={product.image} width={56} height={56} alt="" /> : <span className={styles.placeholder}><Search size={20} /></span>}
         <span className={styles.itemCopy}><strong>{product.name}</strong><small>{[product.grade, product.sku].filter(Boolean).join(' · ')}</small></span>
         <span className={styles.price}><strong>{money(product.price)}</strong><small>{product.stock ? `Còn ${product.stock}` : 'Hết hàng'}</small></span>
       </li>)}
@@ -104,7 +122,7 @@ export default function SearchPanel({ onClose }: { onClose: () => void }) {
     {!!categories.length && <section><h3>Danh mục liên quan</h3><div className={styles.chips}>{categories.map(value =>
       <button key={value} type="button" onClick={() => go(value, `/san-pham?category=${encodeURIComponent(value)}`)}>{value}</button>)}</div></section>}
     {!term && !!history.length && <section><div className={styles.heading}><h3>Tìm kiếm gần đây</h3>
-      <button type="button" onClick={() => { writeHistory([]); setHistory([]) }}>Xóa lịch sử</button></div>
+      <button type="button" onClick={() => writeHistory([])}>Xóa lịch sử</button></div>
       <div className={styles.chips}>{history.map(value => <button type="button" key={value} onClick={() => go(value)}>{value}</button>)}</div></section>}
     {!term && !!popular.length && <section><h3>Tìm kiếm phổ biến</h3><div className={styles.chips}>
       {popular.map(value => <button type="button" key={value} onClick={() => go(value)}>{value}</button>)}</div></section>}

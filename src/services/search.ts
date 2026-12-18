@@ -37,7 +37,14 @@ async function catalogCandidates(query: string) {
       `
     }),
   ])
-  const ids = await db.$queryRaw<{ id: string }[]>(Prisma.join(parts, ' UNION '))
+  const fullQuery = normalizeSearch(query)
+  const exactAndPhrase = Prisma.sql`
+    (SELECT "id" FROM "Product" WHERE "active" AND "sku" = ${query.trim().toUpperCase()})
+    UNION
+    (SELECT "id" FROM "Product" WHERE "active"
+      ORDER BY forge_search_text("name") <->> ${fullQuery} LIMIT 40)
+  `
+  const ids = await db.$queryRaw<{ id: string }[]>(Prisma.join([exactAndPhrase, ...parts], ' UNION '))
   const products = await db.product.findMany({ where: { id: { in: ids.map(({ id }) => id) }, active: true }, select })
   return products.map((product): SearchHit => ({
     id: product.id, sku: product.sku, name: product.name, price: product.price, stock: product.inventory?.stock ?? 0,

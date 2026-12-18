@@ -22,6 +22,11 @@ const ForgeContext = createContext<ForgeState | null>(null)
 
 export function ForgeProvider({ initial, children }: { initial: Snapshot; children: ReactNode }) {
   const [snapshot, setSnapshot] = useState(initial)
+  const [previousInitial, setPreviousInitial] = useState(initial)
+  if (initial !== previousInitial) {
+    setPreviousInitial(initial)
+    setSnapshot(initial)
+  }
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, notify] = useState('')
@@ -35,7 +40,6 @@ export function ForgeProvider({ initial, children }: { initial: Snapshot; childr
   const wishlist = snapshot.user ? snapshot.wishlist : guestWishlist
 
   useEffect(() => { void Promise.resolve(useGuest.persist.rehydrate()).finally(() => setReady(true)) }, [])
-  useEffect(() => { setSnapshot(initial) }, [initial])
   useEffect(() => {
     if (!notice) return
     const timeout = window.setTimeout(() => notify(''), 4200)
