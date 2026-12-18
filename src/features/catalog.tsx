@@ -55,7 +55,7 @@ export function Catalog({ products, params }: { products: Product[]; params: Rec
       <form key={base.toString()} id="catalog-filters" className="panel stack filters" onSubmit={submit}>
         <h2><SlidersHorizontal size={19} /> Bộ lọc</h2>
         <label>Tìm kiếm<input type="search" name="q" defaultValue={get('q')} placeholder="Tên mô hình…" /></label>
-        {fields.map(([field, label]) => <label key={field}>{label}<select name={field} defaultValue={get(field)}><option value="">Tất cả</option>{[...new Set(products.map(product => String(product[field])).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi', { numeric: true })).map(value => <option key={value}>{value}</option>)}</select></label>)}
+        {fields.map(([field, label]) => <label key={field}>{label}<select name={field} aria-label={label} defaultValue={get(field)}><option value="">Tất cả</option>{[...new Set(products.map(product => String(product[field])).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'vi', { numeric: true })).map(value => <option key={value}>{value}</option>)}</select></label>)}
         <fieldset><legend>Khoảng giá (₫)</legend><div className="columns"><input name="min" type="number" aria-label="Giá thấp nhất" min="0" placeholder="Từ" defaultValue={get('min')} /><input name="max" type="number" aria-label="Giá cao nhất" min="0" placeholder="Đến" defaultValue={get('max')} /></div></fieldset>
         <fieldset><legend>Tình trạng</legend>{availability.map(([key, label]) => <label className="check-label" key={key}><input name={key} type="checkbox" value="1" defaultChecked={Boolean(get(key))} />{label}</label>)}</fieldset>
         <Button type="submit"><Search size={16} /> Áp dụng</Button>
