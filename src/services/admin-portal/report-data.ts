@@ -5,7 +5,7 @@ import { dateLabel, reportWindow, type ReportFilters } from './report-period'
 
 export const metricLabels = {
   gross: 'Tổng doanh thu hàng hóa', net: 'Doanh thu thuần', cost: 'Giá vốn', profit: 'Lợi nhuận gộp',
-  aov: 'Giá trị đơn trung bình', orders: 'Đơn hoàn thành', allOrders: 'Tổng đơn',
+  aov: 'Giá trị đơn trung bình', orders: 'Đơn hoàn thành', paidOrders: 'Đơn hoàn thành đã thanh toán', allOrders: 'Tổng đơn',
   customers: 'Khách mua hàng', newCustomers: 'Khách mới', returningCustomers: 'Khách quay lại',
   units: 'Sản phẩm đã bán ròng', cancellations: 'Đơn hủy', returns: 'Đơn trả được duyệt',
   lowStock: 'SKU sắp hết', outOfStock: 'SKU hết hàng', unknownCostUnits: 'Đơn vị chưa có giá vốn',
@@ -35,7 +35,7 @@ export async function getAdminReport(filters: ReportFilters, now = new Date()) {
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         select: {
           id: true, createdAt: true, email: true, city: true, status: true, returnStatus: true, subtotal: true, shipping: true,
-          discount: true, total: true, refundedAmount: true, payment: { select: { method: true } },
+          discount: true, total: true, refundedAmount: true, payment: { select: { method: true, status: true } },
           items: { orderBy: { productId: 'asc' }, select: {
             productId: true, name: true, price: true, quantity: true, costPrice: true, category: true, grade: true,
             series: true, brand: true, product: { select: {
@@ -53,9 +53,11 @@ export async function getAdminReport(filters: ReportFilters, now = new Date()) {
     ])
     const emails = [...new Set(rawOrders.filter(order => order.status === 'COMPLETED').map(order => customerKey(order.email)))]
     const firstOrders = emails.length ? await tx.$queryRaw<{ email: string; date: Date }[]>`
-      SELECT lower(trim(email)) AS email, min("createdAt") AS date FROM "Order"
-      WHERE status = 'COMPLETED' AND lower(trim(email)) = ANY(${emails}::text[])
-      GROUP BY lower(trim(email))
+      SELECT lower(trim(o.email)) AS email, min(o."createdAt") AS date FROM "Order" o
+      LEFT JOIN "Payment" p ON p."orderId" = o.id
+      WHERE o.status = 'COMPLETED' AND lower(trim(o.email)) = ANY(${emails}::text[])
+        AND (p.status = 'PAID' OR (o."returnStatus" = 'APPROVED' AND o."refundedAmount" > 0))
+      GROUP BY lower(trim(o.email))
     ` : []
     return { rawOrders, catalog, firstOrders }
   }, { isolationLevel: 'RepeatableRead' })

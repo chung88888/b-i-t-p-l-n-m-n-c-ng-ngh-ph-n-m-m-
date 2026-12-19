@@ -8,7 +8,7 @@ type SaleItem = {
 export type ReportOrder = {
   id: string; createdAt: Date; email: string; city: string; status: OrderStatus; returnStatus: ReturnStatus
   subtotal: number; shipping: number; discount: number; total: number; refundedAmount: number
-  payment: { method: string } | null; items: SaleItem[]
+  payment: { method: string; status: string } | null; items: SaleItem[]
 }
 type Sales = { gross: number; net: number; knownCost: number; unknownCostUnits: number; units: number }
 const sales = (): Sales => ({ gross: 0, net: 0, knownCost: 0, unknownCostUnits: 0, units: 0 })
@@ -17,6 +17,9 @@ const summarize = (value: Sales) => ({
   cost: value.unknownCostUnits ? null : value.knownCost,
   profit: value.unknownCostUnits ? null : value.net - value.knownCost,
 })
+
+export const isRealizedSale = (order: ReportOrder) => order.status === 'COMPLETED' &&
+  (order.payment?.status === 'PAID' || (order.returnStatus === 'APPROVED' && order.refundedAmount > 0))
 
 export const customerKey = (email: string) => email.trim().toLowerCase()
 export const dimensions = ['category', 'grade', 'series', 'brand', 'method', 'region'] as const
@@ -49,6 +52,7 @@ export function buildSales(
   const groups = Object.fromEntries(dimensions.map(key => [key, new Map<string, Sales>()])) as Record<typeof dimensions[number], Map<string, Sales>>
   const statuses = new Map<string, number>()
   let completed = 0
+  let paidOrders = 0
   let cancellations = 0
   let returns = 0
 
@@ -62,6 +66,8 @@ export function buildSales(
     completed++
     const returned = order.returnStatus === 'APPROVED'
     if (returned) returns++
+    if (!isRealizedSale(order)) continue
+    paidOrders++
     const customer = customerKey(order.email)
     const buyer = byKey(customers, customer, () => ({ name: customer || unknown, orders: 0, net: 0 }))
     buyer.orders++
@@ -95,8 +101,8 @@ export function buildSales(
   }).length
   return {
     metrics: {
-      ...summarize(total), aov: completed ? Math.round(total.net / completed) : 0,
-      orders: completed, allOrders: [...statuses.values()].reduce((sum, count) => sum + count, 0),
+      ...summarize(total), aov: paidOrders ? Math.round(total.net / paidOrders) : 0,
+      orders: completed, paidOrders, allOrders: [...statuses.values()].reduce((sum, count) => sum + count, 0),
       customers: customers.size, newCustomers, returningCustomers: customers.size - newCustomers,
       cancellations, returns,
     },
