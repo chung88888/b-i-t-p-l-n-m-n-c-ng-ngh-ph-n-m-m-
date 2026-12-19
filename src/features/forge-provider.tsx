@@ -1,5 +1,6 @@
 'use client'
 
+import { useRouter } from 'next/navigation'
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Line, Product, Snapshot } from '@/types/forge'
 import { useGuest } from '@/store/guest'
@@ -11,6 +12,7 @@ interface ForgeState {
   wishlist: string[]
   ready: boolean
   busy: boolean
+  addPair: (a: Product, b: Product) => Promise<void>
   changeQuantity: (product: Pick<Product, 'id' | 'stock'>, quantity: number, increment?: boolean) => Promise<void>
   toggleWish: (id: string) => Promise<void>
   refresh: () => Promise<Snapshot>
@@ -21,6 +23,7 @@ interface ForgeState {
 const ForgeContext = createContext<ForgeState | null>(null)
 
 export function ForgeProvider({ initial, children }: { initial: Snapshot; children: ReactNode }) {
+  const router=useRouter()
   const [snapshot, setSnapshot] = useState(initial)
   const [previousInitial, setPreviousInitial] = useState(initial)
   if (initial !== previousInitial) {
@@ -33,6 +36,7 @@ export function ForgeProvider({ initial, children }: { initial: Snapshot; childr
   const mutation = useRef(false)
   const merging = useRef(false)
   const lastRefresh = useRef(0)
+  const lastSaleRefresh = useRef(0)
   const userId = snapshot.user?.id
   const guestItems = useGuest(state => state.items)
   const guestWishlist = useGuest(state => state.wishlist)
@@ -45,6 +49,22 @@ export function ForgeProvider({ initial, children }: { initial: Snapshot; childr
     const timeout = window.setTimeout(() => notify(''), 4200)
     return () => window.clearTimeout(timeout)
   }, [notice])
+
+  useEffect(() => {
+    const deadlines=snapshot.products.flatMap(({flashSale,price}) =>
+      flashSale ? [Date.parse(flashSale.price===price?flashSale.endsAt:flashSale.startsAt)] : [])
+    if (!deadlines.length) return
+    const at=Math.min(...deadlines.filter(d=>d>lastSaleRefresh.current))
+    if (!Number.isFinite(at)) return
+    let timer: ReturnType<typeof setTimeout>
+    const schedule=()=>{
+      const remaining=at-Date.now()+500
+      if(remaining<=0) { lastSaleRefresh.current=at; router.refresh() }
+      else timer=setTimeout(schedule,Math.min(remaining,2_000_000_000))
+    }
+    schedule()
+    return ()=>clearTimeout(timer)
+  },[snapshot.products,router])
 
   async function refresh() {
     const version = ++lastRefresh.current
@@ -78,6 +98,22 @@ export function ForgeProvider({ initial, children }: { initial: Snapshot; childr
     if (increment && quantity === existing) throw new Error('Bạn đã thêm đủ số lượng còn trong kho.')
     const updated = currentItems.filter(line => line.productId !== product.id)
     if (quantity) updated.push({ productId: product.id, quantity })
+    await saveCart(updated)
+  }
+
+  async function addPair(a: Product, b: Product) {
+    if (!ready || mutation.current || merging.current) throw new Error('Giỏ hàng đang cập nhật.')
+    const current = userId ? items : useGuest.getState().items
+    const updated = current.filter(line => line.productId !== a.id && line.productId !== b.id)
+    for (const product of [a,b]) {
+      const quantity = (current.find(line => line.productId === product.id)?.quantity ?? 0) + 1
+      if (quantity > Math.min(product.stock,999)) throw new Error('Không đủ hàng cho combo này.')
+      updated.push({productId:product.id,quantity})
+    }
+    await saveCart(updated)
+  }
+
+  async function saveCart(updated: Line[]) {
     if (updated.length > 100) throw new Error('Giỏ hàng chỉ hỗ trợ tối đa 100 loại sản phẩm.')
     if (!userId) {
       useGuest.getState().setItems(updated)
@@ -110,7 +146,7 @@ export function ForgeProvider({ initial, children }: { initial: Snapshot; childr
     setSnapshot(current => ({ ...current, cart: [] }))
   }
 
-  return <ForgeContext.Provider value={{ snapshot, items, wishlist, ready, busy, changeQuantity, toggleWish, refresh, clearCart, notify }}>
+  return <ForgeContext.Provider value={{ snapshot, items, wishlist, ready, busy, addPair, changeQuantity, toggleWish, refresh, clearCart, notify }}>
     {children}
     <div className="toast-region" role="status" aria-live="polite">{notice && <span>{notice}</span>}</div>
   </ForgeContext.Provider>

@@ -8,3 +8,5 @@ Thời gian dùng múi giờ Việt Nam; ngày kết thúc được tính trọn
 - **Giá trị đơn trung bình** bằng doanh thu thuần chia số đơn hoàn thành đã thanh toán trong phạm vi lọc, gồm đơn đã duyệt trả. **Khách mới** có đơn hoàn thành đã thanh toán đầu tiên trong kỳ trên toàn cửa hàng. **Khách quay lại** đã có đơn hoàn thành đã thanh toán trước kỳ. Email nhận hàng đã chuẩn hóa dùng để gộp đơn khách vãng lai và đơn có tài khoản.
 - **Kho hiện tại** chỉ tính SKU đang bán. Hết hàng là tồn bằng 0; sắp hết là tồn dương và không vượt ngưỡng SKU. Số liệu kho là ảnh chụp tại lúc tạo báo cáo, không có so sánh lịch sử. Hàng bán chậm xếp theo lượng bán ròng tăng dần trong các SKU đang bán có tồn.
 - Phân nhóm ưu tiên danh mục, grade, series và thương hiệu được lưu theo dòng đơn; dữ liệu cũ thiếu các trường này dùng phân loại hiện tại. Phương thức là phương thức thanh toán; khu vực lấy từ tỉnh/thành giao hàng ghi trên đơn.
+
+Tài khoản khách hàng đếm tất cả tài khoản CUSTOMER hiện có, kể cả tài khoản khóa. SKU đang bán đếm sản phẩm active theo bộ lọc hàng hóa. Hai chỉ số này không thay đổi theo khoảng ngày. Biểu đồ ghép các mốc hai kỳ theo thứ tự từ đầu kỳ.

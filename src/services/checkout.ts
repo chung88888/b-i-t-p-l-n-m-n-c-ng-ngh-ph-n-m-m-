@@ -6,6 +6,7 @@ import type { DeliveryMethod, Line } from '../types/forge'
 import type { ActionInput } from '../validators/forge'
 import { allowedTransition, canCustomerCancel, totals } from './commerce-rules'
 import { pickupAddress, requireDeliveryMethod } from './delivery'
+import { activeSale } from './pricing'
 import { checkoutPayments } from './payment'
 import { orderInclude, toOrder } from './mappers'
 
@@ -15,7 +16,7 @@ async function priceCart(tx: Prisma.TransactionClient, items: Line[], code: stri
     tx.product.findMany({
       where: { id: { in: items.map(({ productId }) => productId) }, active: true },
       select: {
-        id: true, price: true, costPrice: true, name: true, inventory: { select: { stock: true } },
+        id: true, price: true, flashSale: true, costPrice: true, name: true, inventory: { select: { stock: true } },
         grade: { select: { name: true } }, series: { select: { name: true } },
         brand: { select: { name: true } }, category: { select: { name: true } },
       },
@@ -24,13 +25,14 @@ async function priceCart(tx: Prisma.TransactionClient, items: Line[], code: stri
   ])
   if (code && !coupon?.active) throw new ApiError(400, 'Mã giảm giá không hợp lệ.')
   const catalog = new Map(products.map((product) => [product.id, product]))
+  const now = new Date()
   const priced = items.map(({ productId, quantity }) => {
     const product = catalog.get(productId)
     if (!product || (product.inventory?.stock ?? 0) < quantity) {
       throw new ApiError(409, 'Sản phẩm đã hết hàng hoặc không còn đủ số lượng.')
     }
     return {
-      productId, quantity, price: product.price, name: product.name, costPrice: product.costPrice,
+      productId, quantity, price: activeSale(product, now)?.price ?? product.price, name: product.name, costPrice: product.costPrice,
       grade: product.grade?.name, series: product.series?.name, brand: product.brand.name, category: product.category.name,
     }
   })

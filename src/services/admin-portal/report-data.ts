@@ -4,7 +4,7 @@ import { buildSales, customerKey } from './analytics'
 import { dateLabel, reportWindow, type ReportFilters } from './report-period'
 
 export const metricLabels = {
-  gross: 'Tổng doanh thu hàng hóa', net: 'Doanh thu thuần', cost: 'Giá vốn', profit: 'Lợi nhuận gộp',
+  accounts:'Tài khoản khách hàng', activeProducts:'SKU đang bán', gross: 'Tổng doanh thu hàng hóa', net: 'Doanh thu thuần', cost: 'Giá vốn', profit: 'Lợi nhuận gộp',
   aov: 'Giá trị đơn trung bình', orders: 'Đơn hoàn thành', paidOrders: 'Đơn hoàn thành đã thanh toán', allOrders: 'Tổng đơn',
   customers: 'Khách mua hàng', newCustomers: 'Khách mới', returningCustomers: 'Khách quay lại',
   units: 'Sản phẩm đã bán ròng', cancellations: 'Đơn hủy', returns: 'Đơn trả được duyệt',
@@ -29,7 +29,8 @@ export async function getAdminReport(filters: ReportFilters, now = new Date()) {
     ...(filters.series && { series: { name: filters.series } }),
   } satisfies Prisma.ProductWhereInput
   const data = await db.$transaction(async tx => {
-    const [rawOrders, catalog] = await Promise.all([
+    const [accounts,rawOrders, catalog] = await Promise.all([
+      tx.user.count({where:{role:'CUSTOMER'}}),
       tx.order.findMany({
         where: { OR: [{ createdAt: { gte: start, lt: end } }, { createdAt: { gte: previousStart, lt: previousEnd } }] },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -59,7 +60,7 @@ export async function getAdminReport(filters: ReportFilters, now = new Date()) {
         AND (p.status = 'PAID' OR (o."returnStatus" = 'APPROVED' AND o."refundedAmount" > 0))
       GROUP BY lower(trim(o.email))
     ` : []
-    return { rawOrders, catalog, firstOrders }
+    return { accounts, rawOrders, catalog, firstOrders }
   }, { isolationLevel: 'RepeatableRead' })
   const firstOrder = new Map(data.firstOrders.map(({ email, date }) => [email, date]))
   const orders = data.rawOrders.map(order => ({
@@ -83,7 +84,7 @@ export async function getAdminReport(filters: ReportFilters, now = new Date()) {
     filters, generatedAt: now.toISOString(),
     period: { from: dateLabel(start), through: dateLabel(new Date(end.getTime() - 1)) },
     previousPeriod: { from: dateLabel(previousStart), through: dateLabel(new Date(previousEnd.getTime() - 1)) },
-    ...current, metrics: { ...current.metrics, lowStock: low.length, outOfStock: out.length },
+    ...current, metrics: { ...current.metrics, accounts:data.accounts, activeProducts:inventory.length, lowStock: low.length, outOfStock: out.length },
     previous: { metrics: previous.metrics, timeline: previous.timeline },
     inventory: { low, out },
     best: current.products.filter(product => product.units > 0).sort((a, b) => b.units - a.units || b.net - a.net).slice(0, 10),

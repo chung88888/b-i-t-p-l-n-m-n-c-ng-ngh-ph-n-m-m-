@@ -19,6 +19,7 @@ export default async function Home() {
   const snapshot = await snapshotForRequest()
   const active = snapshot.products.filter(product => product.active)
   const models = active.filter(product => product.category === 'Mô hình')
+  const flash = active.filter(p=>p.flashSale?.price===p.price)
   const popular = [...models].sort((a, b) => b.sold - a.sold)
   const recent = [...active].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   const accessories = active.filter(product => product.category !== 'Mô hình')
@@ -30,6 +31,7 @@ export default async function Home() {
     <div className="home-index" aria-label="Khám phá cửa hàng"><div className="section-width">
       <a href="#noi-bat">Nổi bật</a><a href="#moi-ve">Mới về</a><a href="#grade">Theo grade</a><a href="#phu-kien">Dụng cụ & phụ kiện</a><Link href="/goi-y">Chọn kit đầu tiên <ArrowRight size={16} /></Link>
     </div></div>
+    {flash.length>0 && <ProductShelf title="Flash sale" products={flash} href="/san-pham?flash=1" />}
     <ProductShelf id="noi-bat" title="Mô hình nổi bật" products={popular} href="/san-pham?category=M%C3%B4+h%C3%ACnh&sort=popular" />
     <StudioFeature />
     <section className="section-width grade-section" id="grade"><div className="shelf-heading"><h2>Chọn theo grade</h2><Link href="/huong-dan">Hướng dẫn lắp ráp <ArrowRight size={17} /></Link></div><div className="grade-grid">{grades.map(grade => {

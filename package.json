@@ -30,6 +30,7 @@
     "react": "^19.2",
     "react-dom": "^19.2",
     "recharts": "^3",
+    "sharp": "^0.35.6",
     "tailwind-merge": "^3",
     "three": "^0.183.0",
     "zod": "^4",

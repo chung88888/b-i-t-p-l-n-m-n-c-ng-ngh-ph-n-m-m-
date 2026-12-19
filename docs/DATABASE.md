@@ -46,3 +46,22 @@ erDiagram
   Order |o--o{ InventoryMovement : generates
   Order ||--o{ OrderEvent : tracks
 ```
+
+## Nâng cấp PostgreSQL 2.0
+
+Migration 20261219120000_commerce_v2 tạo SKU duy nhất, mốc trạng thái cho đơn cũ, chỉ mục pg_trgm, thông tin giao nhận và dữ liệu giá vốn có thể trống. 20261219130000_commerce_promotions_photos lưu mỗi lịch giảm giá theo productId và mỗi ảnh WebP theo reviewId. Đơn trước nâng cấp giữ giá và số lượng. Giá vốn thiếu không được suy đoán.
+
+```mermaid
+erDiagram
+  Product ||--o| FlashSale : schedules
+  Product ||--o{ PriceHistory : tracks
+  Product ||--o{ InventoryMovement : moves
+  Order o|--o{ InventoryMovement : affects
+  Order ||--o{ OrderEvent : tracks
+  User ||--o{ RestockSubscription : watches
+  Product ||--o{ RestockSubscription : alerts
+  User ||--o{ CartMerge : deduplicates
+  Review ||--o| ReviewPhoto : contains
+```
+
+AuditLog ghi người thực hiện và đối tượng. SearchQuery lưu từ khóa phục vụ gợi ý. Xem prisma/schema.prisma cho các ràng buộc chi tiết.

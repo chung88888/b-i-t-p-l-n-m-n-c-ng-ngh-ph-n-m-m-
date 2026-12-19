@@ -11,7 +11,7 @@ import { AddProduct, Price, ProductActions, ProductCard, ProductImage } from '@/
 import { useForge } from './forge-provider'
 import { RecentlyViewed } from '@/components/recently-viewed'
 import { ProductPairing } from '@/components/product-pairing'
-import { mutate } from './api'
+import Image from 'next/image'
 
 const detailImages = new Map(['01', '02', '03', '08', '11', '20'].map(number => [
   `/images/${number}.webp`,
@@ -61,7 +61,12 @@ export function ProductDetail({ product, related }: { product: Product; related:
     setReviewError('')
     setReviewBusy(true)
     try {
-      await mutate('review', { productId: product.id, rating: Number(data.get('rating')), body: data.get('body') })
+      data.set('productId', product.id)
+      const file = data.get('photo')
+      if (!(file instanceof File) || !file.size) data.delete('photo')
+      else if (file.size > 3*1024*1024 || data.has('removePhoto')) throw new Error('Chọn ảnh tối đa 3 MiB hoặc chọn xóa ảnh cũ.')
+      const result = await fetch('/api/reviews', {method:'POST', body:data})
+      if (!result.ok) throw new Error((await result.json()).error || 'Không lưu được đánh giá.')
       form.reset()
       await refresh()
       notify('Đã gửi đánh giá.')
@@ -97,8 +102,8 @@ export function ProductDetail({ product, related }: { product: Product; related:
     <ProductPairing product={product} />
     <section className="panel stack details-section pdp-specs"><h2>Thông số kỹ thuật</h2><dl className="spec-grid">{specs.map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{specValue(product, key)}</dd></div>)}</dl></section>
     <section className="panel stack details-section" id="danh-gia"><h2>Đánh giá</h2>
-      {reviews.length ? <ul className="review-list">{reviews.map(review => <li key={review.id}><strong>{review.name}</strong><span>{review.rating}/5</span><p>{review.body}</p></li>)}</ul> : <p>Chưa có đánh giá nào.</p>}
-      {canReview ? <form className="stack" onSubmit={submitReview}><label>Điểm đánh giá<select name="rating" defaultValue="5">{[5, 4, 3, 2, 1].map(number => <option key={number} value={number}>{number}/5</option>)}</select></label><label>Nhận xét<textarea name="body" required rows={3} /></label>{reviewError && <p className="form-error" role="alert">{reviewError}</p>}<div><Button type="submit" disabled={reviewBusy}>Gửi đánh giá</Button></div></form> : snapshot.user
+      {reviews.length ? <ul className="review-list">{reviews.map(review => <li key={review.id}><strong>{review.name}</strong><span>{review.rating}/5</span><p>{review.body}</p>{review.photoUrl && <a href={review.photoUrl} target="_blank" rel="noopener"><Image unoptimized src={review.photoUrl} width={150} height={150} alt="Ảnh đánh giá sản phẩm" /></a>}</li>)}</ul> : <p>Chưa có đánh giá nào.</p>}
+      {canReview ? <form className="stack" onSubmit={submitReview}><label>Điểm đánh giá<select name="rating" defaultValue="5">{[5, 4, 3, 2, 1].map(number => <option key={number} value={number}>{number}/5</option>)}</select></label><label>Nhận xét<textarea name="body" required rows={3} /></label><label>Ảnh tùy chọn · tối đa 3 MiB<input type="file" name="photo" accept="image/jpeg,image/webp,image/png" /></label><label><input type="checkbox" name="removePhoto" value="true" /> Xóa ảnh đã gửi</label>{reviewError && <p className="form-error" role="alert">{reviewError}</p>}<div><Button type="submit" disabled={reviewBusy}>Gửi đánh giá</Button></div></form> : snapshot.user
         ? <p>Bạn có thể đánh giá sau khi đã thanh toán và nhận sản phẩm.</p>
         : <Link className="text-link" href="/tai-khoan">Đăng nhập để gửi đánh giá</Link>}
     </section>

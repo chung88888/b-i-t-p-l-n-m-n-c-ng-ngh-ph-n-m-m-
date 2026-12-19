@@ -9,7 +9,7 @@ async function snapshot(client: APIRequestContext): Promise<Snapshot> {
 }
 
 function send(client: APIRequestContext, action: string, fields: object) {
-  return client.post('/api/forge', { data: { action, ...fields } })
+  return client.post(action==='product'?'/api/admin/mutations':'/api/forge', { data: { action, ...fields } })
 }
 
 async function login(client: APIRequestContext, email: string, password: string) {

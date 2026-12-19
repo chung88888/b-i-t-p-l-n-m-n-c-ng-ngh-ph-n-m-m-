@@ -6,6 +6,7 @@ import type { ForgeAction } from '../validators/forge'
 import { changePassword, register, reorder, setRestockSubscription, saveAddress, saveCart, saveCollection, saveReview, toggleWishlist } from './account'
 import { saveArticle, saveBanner, saveCategory, saveCoupon, saveProduct } from './admin'
 import { checkout, quote, requestReturn, resolveReturn, transitionOrder } from './checkout'
+import { scheduleFlashSale } from './flash-sale'
 import { geocode } from './geocode'
 import { recordSearch } from './search'
 import { orderStatuses } from './mappers'
@@ -78,9 +79,12 @@ export async function runAction(input: ForgeAction, user: Profile | null) {
 
   if (user.role !== 'ADMIN') throw new ApiError(403, 'Bạn không có quyền quản trị.')
   switch (input.action) {
+    case 'flashSale':
+      await scheduleFlashSale(input, userId)
+      break
     case 'product':
       // Legacy clients clone public product snapshots, including the original SKU.
-      await saveProduct({ ...input.data, sku: undefined }, userId)
+      await saveProduct({ ...input.data, sku: undefined }, userId, true)
       break
     case 'category':
       await saveCategory(input.data)

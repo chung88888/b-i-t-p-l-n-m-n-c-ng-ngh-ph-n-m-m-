@@ -8,3 +8,7 @@ Phong cách công nghiệp Nhật Bản. Phân cấp CTA rõ, điều hướng m
 ### Thành phần 2.0
 
 Hero dùng Barlow Condensed và nền xưởng tối. Nội dung, giá và điều khiển dùng Be Vietnam Pro, nền giấy ở khu mua sắm. CTA đỏ phân cấp với hành động phụ. Menu, giỏ trượt và Quick View trả focus khi đóng. Trên màn hình hẹp, bộ lọc thu gọn và các lựa chọn có thể bỏ từng mục. Kiểm tra ở 390, 768, 1280 và 1440 px.
+
+## Forge 2.0
+
+Storefront dùng Barlow Condensed cho tiêu đề và Be Vietnam Pro cho nội dung, ảnh Kurogane trên nền đỏ đen, khu mua sắm nền sáng. Giữ giá và CTA dễ thấy, nút 3D trên lớp phủ, bộ lọc thu gọn trên mobile. Màu sắc quản trị dùng biến CSS riêng trong portal.module.css. Thanh bên rộng 244 px chuyển thành menu dưới 981 px, bảng cuộn cục bộ, hộp thoại một cột dưới 651 px. Nhãn biểu mẫu kế thừa màu chữ riêng của portal ở cả hai chế độ.

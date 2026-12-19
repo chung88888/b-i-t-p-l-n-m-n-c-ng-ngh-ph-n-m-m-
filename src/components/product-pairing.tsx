@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from './ui/button'
 import Link from 'next/link'
 import { Plus } from 'lucide-react'
 import { useForge } from '@/features/forge-provider'
@@ -9,7 +10,7 @@ import { AddProduct, Price, ProductImage } from './product-card'
 import { findAssemblyTool } from './kit-accessory'
 
 export function ProductPairing({ product }: { product: Product }) {
-  const { snapshot, items } = useForge()
+  const { snapshot, items, addPair, busy, notify } = useForge()
   if (!product.stock) return null
   const cart = new Set(items.map(item => item.productId))
   const model = product.category === 'Mô hình'
@@ -41,6 +42,10 @@ export function ProductPairing({ product }: { product: Product }) {
     </div>
     <div className="pairing-total">
       <p>Giá hai sản phẩm <strong>{money(product.price + pair.price)}</strong></p>
+      <Button disabled={busy} onClick={async () => {
+        try { await addPair(product,pair); notify('Đã thêm cả hai sản phẩm vào giỏ') }
+        catch (error) { notify((error as Error).message) }
+      }}>Thêm combo vào giỏ</Button>
       <AddProduct product={pair} />
     </div>
   </section>

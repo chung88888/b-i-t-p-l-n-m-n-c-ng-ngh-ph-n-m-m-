@@ -1,10 +1,11 @@
 import { Prisma } from '@prisma/client'
 import { db } from '../lib/db'
+import { storefrontPricing } from './pricing'
 import { normalizeSearch, productSearchScore, searchTokens, type SearchHit, type SearchResponse } from '../lib/search'
 
 const limit = 10
 const select = {
-  id: true, sku: true, name: true, price: true,
+  id: true, sku: true, name: true, price: true, oldPrice: true, flashSale: true,
   inventory: { select: { stock: true } },
   images: { select: { path: true }, orderBy: { position: 'asc' }, take: 1 },
   grade: { select: { name: true } },
@@ -46,8 +47,9 @@ async function catalogCandidates(query: string) {
   `
   const ids = await db.$queryRaw<{ id: string }[]>(Prisma.join([exactAndPhrase, ...parts], ' UNION '))
   const products = await db.product.findMany({ where: { id: { in: ids.map(({ id }) => id) }, active: true }, select })
+  const now = new Date()
   return products.map((product): SearchHit => ({
-    id: product.id, sku: product.sku, name: product.name, price: product.price, stock: product.inventory?.stock ?? 0,
+    id: product.id, sku: product.sku, name: product.name, ...storefrontPricing(product, now), stock: product.inventory?.stock ?? 0,
     image: product.images[0]?.path, brand: product.brand.name, category: product.category.name,
     grade: product.grade?.name ?? '', series: product.series?.name ?? '',
   })).map(product => ({ product, score: productSearchScore(product, query) }))

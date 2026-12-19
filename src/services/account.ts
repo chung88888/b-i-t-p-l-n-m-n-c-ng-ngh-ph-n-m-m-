@@ -125,18 +125,36 @@ export async function saveCollection(userId: string, data: ActionInput<'collecti
   })
 }
 
-export async function saveReview(userId: string, { productId, rating, body }: ActionInput<'review'>) {
+export async function assertReviewEligibility(tx: Prisma.TransactionClient, userId: string, productId: string) {
+  await activeProduct(tx, productId)
+  const purchased = await tx.orderItem.findFirst({
+    where: { productId, order: { userId, status: 'COMPLETED', returnStatus: { not: 'APPROVED' }, payment: { status: 'PAID' } } },
+    select: { id: true },
+  })
+  if (!purchased) throw new ApiError(403, 'Bạn có thể đánh giá sau khi đã mua và nhận sản phẩm.')
+}
+
+export async function saveReview(
+  userId: string,
+  { productId, rating, body, removePhoto }: ActionInput<'review'>,
+  photo?: Uint8Array<ArrayBuffer>,
+) {
   await serializable(async (tx) => {
-    await activeProduct(tx, productId)
-    const purchased = await tx.orderItem.findFirst({
-      where: { productId, order: { userId, status: 'COMPLETED', returnStatus: { not: 'APPROVED' }, payment: { status: 'PAID' } } },
-      select: { id: true },
-    })
-    if (!purchased) throw new ApiError(403, 'Bạn có thể đánh giá sau khi đã mua và nhận sản phẩm.')
-    await tx.review.upsert({
+    await assertReviewEligibility(tx, userId, productId)
+    const review = await tx.review.upsert({
       where: { userId_productId: { userId, productId } },
       create: { userId, productId, rating, body },
       update: { rating, body, visible: false },
+      select: { id: true },
     })
+    if (photo) {
+      await tx.reviewPhoto.upsert({
+        where: { reviewId: review.id },
+        create: { reviewId: review.id, bytes: photo },
+        update: { bytes: photo },
+      })
+    } else if (removePhoto) {
+      await tx.reviewPhoto.deleteMany({ where: { reviewId: review.id } })
+    }
   })
 }

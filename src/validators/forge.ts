@@ -25,7 +25,7 @@ const code = z.string().trim().toUpperCase().max(40).regex(/^[A-Z0-9_-]*$/)
 const image = z.string().max(512).regex(/^\/(?!\/)(?:[a-z\d_-]+\/)*[a-z\d_.-]+\.(?:webp|png|jpe?g|avif|gif|svg)$/i)
 const model = z.union([z.literal('demo'), z.string().max(512).regex(/^\/models\/(?:[\w-]+\/)*[\w.-]+\.glb$/i)]).nullable()
 const optionalId = { id: id.optional() }
-const product = z.object({
+export const product = z.object({
   ...optionalId, name: text(200), grade: optionalText(80), series: optionalText(120),
   category: text(120), brand: text(120), price: money, oldPrice: money.nullable(),
   stock: z.number().int().min(0).max(1_000_000), images: z.array(image).min(1).max(12), model,
@@ -39,6 +39,13 @@ const product = z.object({
 })
 const action = <T extends string, S extends z.ZodRawShape>(name: T, shape: S) =>
   z.object({ action: z.literal(name), ...shape })
+
+const saleTimestamp = z.iso.datetime({ offset: true })
+const flashSale = z.object({ price: money, startsAt: saleTimestamp, endsAt: saleTimestamp })
+  .refine(sale => Date.parse(sale.startsAt) < Date.parse(sale.endsAt))
+export const reviewFields = {
+  productId: id, rating: z.number().int().min(1).max(5), body: text(2_000), removePhoto: z.boolean().optional(),
+}
 
 export const credentialsSchema = z.object({ email, password: z.string().min(1).max(128) })
 
@@ -61,7 +68,7 @@ export const forgeAction = z.discriminatedUnion('action', [
     progress: z.number().int().min(0).max(100), note: optionalText(2_000), price: money.optional(),
   }) }),
   action('removeCollection', { productId: id }),
-  action('review', { productId: id, rating: z.number().int().min(1).max(5), body: text(2_000) }),
+  action('review', reviewFields),
   action('quote', { items, code, deliveryMethod }),
   action('checkout', { items: items.refine((list) => list.length > 0), code,
     shipping, deliveryMethod, method: z.enum(['COD', 'BANK']), requestId, expectedTotal: money.optional() }),
@@ -70,6 +77,7 @@ export const forgeAction = z.discriminatedUnion('action', [
   action('resolveReturn', { id, decision: z.enum(['APPROVED', 'REJECTED']) }),
   action('reorder', { id }),
   action('restock', { productId: id, subscribed: z.boolean() }),
+  action('flashSale', { productId: id, sale: flashSale.nullable() }),
   action('product', { data: product }),
   action('category', { data: z.object({ ...optionalId, name: text(120) }) }),
   action('coupon', { data: z.object({ ...optionalId, code: code.refine(Boolean),

@@ -1,4 +1,37 @@
-# Kiểm thử
+# Kiểm thử 2.0 · 19/12/2026
+
+Điều phối viên trực tiếp chạy trên macOS Intel, Chromium Playwright, PostgreSQL forge_qa cổng 55438 và Next production localhost:3100. Worker độc lập chưa chạy vì hết hạn mức. Kết quả tổng hợp qua tối đa hai lượt theo module, không phải một lượt duy nhất trên commit cuối.
+
+| Phạm vi | Bằng chứng |
+| --- | --- |
+| Vitest | 25/26 ban đầu. Đã lọc dữ liệu sản phẩm qua Zod để loại quan hệ flashSale ngoài schema. Lượt hai 26/26 với FORGE_DB_TEST=1 trên forge_qa, gồm tìm kiếm, giao dịch, đổi trả, ảnh, giới hạn tốc độ, phân tích và GLB. |
+| tests/ui.e2e.ts | 8/8 trên bản tích hợp đầu. Trang chủ, danh mục, autocomplete, bộ lọc, giỏ khách, reload, bản đồ Leaflet đặt ghim, phí tiêu chuẩn, FORGE10, COD 268.500 ₫, trả tọa độ, năm chế độ 3D và fallback. Không có lỗi console hoặc HTTP cùng nguồn trong fixture. |
+| tests/purchase.e2e.ts | Lần đầu dùng API cũ không lưu SKU tự chọn. Chuyển bước tạo sản phẩm sang /api/admin/mutations. Lần hai đạt 1/1, hai yêu cầu tranh mua một sản phẩm, retry, phân quyền và hủy hoàn kho. |
+| tests/portal.e2e.ts | Ca portal đạt lượt đầu. Sau sửa nhãn tương phản, bổ sung kiểm tra kho cũ, bộ lọc flash và combo, lượt cuối đạt 2/2. Đã kiểm đăng nhập, 401/403, route quản trị, thêm sửa ngừng bán, điều chỉnh kho, lịch flash, đăng ký và đồng bộ giỏ, COD, chuyển trạng thái đến hoàn thành, lịch sử, biểu đồ, lọc hôm nay, CSV có SKU và chữ ký tệp XLSX. |
+| Chất lượng | npm run lint, npm run typecheck và hai lượt next build --webpack thành công. Ở lần đo Chromium cục bộ, trang chủ đạt các ngưỡng TTFB dưới 2 giây, DOM dưới 5 giây, FCP dưới 3 giây và không tải GLB ban đầu. |
+| Dữ liệu chính | Tạo forge_backup_v1_20261219, migrate deploy hai migration mới, không seed. So khớp ID và giá 37 sản phẩm, 37 số tồn, ID và vai trò 2 tài khoản, mã, tổng và trạng thái 1 đơn cùng giá và số lượng 1 dòng hàng. Chromium nhận HTTP 200 ở /, /san-pham, /san-pham/forge-01, /admin/login và đăng nhập tới /admin, không ghi nhận lỗi trang hoặc HTTP. |
+
+[Ảnh QA ở 1440, 1280, 768 và 390 px](qa-2.0/). Ảnh admin là dữ liệu thử, không phản ánh doanh thu cửa hàng. Kiểm tra thủ công thấy nhãn lọc mờ trên nền sáng, đã sửa và xác nhận màu ở cả bốn kích thước.
+
+## Tái hiện trên máy phát triển
+
+Dùng cơ sở dữ liệu forge_qa riêng đã tạo trong cụm cục bộ. Lệnh seed chỉ dành cho DB QA mới. Dừng máy chủ QA trước khi dựng lại. Bài trình duyệt tạo đơn và tài khoản thử.
+
+```sh
+node scripts/qa.mjs npx prisma migrate deploy
+node scripts/qa.mjs npm run seed
+FORGE_DB_TEST=1 node scripts/qa.mjs npm test
+node scripts/qa.mjs npm run build
+node scripts/qa.mjs npm start -- --hostname localhost
+# Terminal khác
+node scripts/qa.mjs npx playwright test
+```
+
+## Hạn chế
+
+Chưa xác minh bằng Safari, GPU điện thoại thật, trình đọc màn hình, máy in hoặc dịch vụ geocoding thực. Chưa có giao dịch ngân hàng thật, vận chuyển thật hay rig tư thế. Chưa kiểm hết mọi thao tác CRUD phụ và tình huống ngày tùy chỉnh. Xuất nhiều dòng qua chọn hàng, không có chỉnh sửa hàng loạt. Tài khoản dùng ADMIN và CUSTOMER. Không dùng số liệu QA làm cam kết hiệu năng sản xuất.
+
+# Lưu trữ kiểm thử 1.0
 ## Nền tảng trên macOS Intel
 
 - PostgreSQL 17 cổng 55438 đã nhận migration 20261218161000_initial qua prisma migrate deploy.

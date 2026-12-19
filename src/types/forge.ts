@@ -1,7 +1,8 @@
 export type Profile = { id:string; name:string; email:string; phone:string; role:'ADMIN'|'CUSTOMER'; disabled:boolean }
+export type FlashSale = { price: number; startsAt: string; endsAt: string }
 export type Product = {
   id:string; sku:string; name:string; grade:string; series:string; brand:string; category:string
-  price:number; oldPrice:number|null; stock:number; images:string[]; model:string|null
+  price:number; oldPrice:number|null; flashSale?: FlashSale | null; stock:number; images:string[]; model:string|null
   scale:string; height:number; difficulty:number; detail:number; hours:string
   description:string; accessories:string; rating:number; sold:number; active:boolean; preorder:boolean; createdAt:string
 }
@@ -27,7 +28,7 @@ export type Order = Shipping & {
   items:(Line & {price:number;name:string})[]
 }
 export type Entry = {productId:string; status:'Đã sở hữu'|'Đang lắp ráp'|'Đã hoàn thành'; progress:number; note:string; price:number}
-export type Review = { id:string; productId:string; name:string; rating:number; body:string; visible:boolean }
+export type Review = { id:string; productId:string; name:string; rating:number; body:string; visible:boolean; photoUrl?: string | null }
 export type Article = { id:string; title:string; body:string; type:'guide'|'news' }
 export type Banner = { id:string; title:string; image:string; href:string }
 export type Coupon = { id:string; code:string; percent:number; active:boolean }

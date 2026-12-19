@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client'
 import { ApiError } from '../../../lib/api-error'
 import { clientKey, rateLimit } from '../../../lib/rate-limit'
+import { requireSameOrigin } from '../../../services/commerce-request'
 import { runAction } from '../../../services/actions'
 import { sessionProfile } from '../../../services/session'
 import { getSnapshot } from '../../../services/snapshot'
@@ -67,16 +68,7 @@ async function readBody(request: Request): Promise<unknown> {
 
 export async function POST(request: Request) {
   try {
-    const origin = request.headers.get('origin')
-    const requestUrl = new URL(request.url)
-    const host = request.headers.get('host')
-    const publicOrigin = host && URL.canParse(`${requestUrl.protocol}//${host}`)
-      ? new URL(`${requestUrl.protocol}//${host}`).origin : requestUrl.origin
-    const authOrigin = process.env.AUTH_URL ? new URL(process.env.AUTH_URL).origin : publicOrigin
-    if (request.headers.get('sec-fetch-site') === 'cross-site' ||
-      (origin && origin !== publicOrigin && origin !== authOrigin)) {
-      throw new ApiError(403, 'Nguồn yêu cầu không hợp lệ.')
-    }
+    requireSameOrigin(request)
     if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') {
       throw new ApiError(415, 'Yêu cầu cần có định dạng JSON.')
     }

@@ -1,11 +1,12 @@
+import { ApiError } from '../lib/api-error'
 import { db, serializable } from '../lib/db'
-import type { ActionInput } from '../validators/forge'
+import { product as productInput, type ActionInput } from '../validators/forge'
 
-export async function saveProduct(input: ActionInput<'product'>['data'], actorId?: string) {
+export async function saveProduct(input: ActionInput<'product'>['data'], actorId?: string, legacySnapshot = false) {
   const {
     id, grade, series, brand, category, stock, images, model,
     scale, height, difficulty, detail, hours, ...fields
-  } = input
+  } = productInput.parse(input)
   await serializable(async (tx) => {
     const [gradeRow, seriesRow, brandRow, categoryRow] = await Promise.all([
       grade ? tx.grade.upsert({ where: { name: grade }, create: { name: grade }, update: {} }) : null,
@@ -39,8 +40,17 @@ export async function saveProduct(input: ActionInput<'product'>['data'], actorId
     }
 
     const previous = await tx.product.findUniqueOrThrow({
-      where: { id }, select: { price: true, inventory: { select: { stock: true } } },
+      where: { id }, select: { price: true, oldPrice: true, flashSale: true, inventory: { select: { stock: true } } },
     })
+    if (!legacySnapshot && stock !== (previous.inventory?.stock ?? 0)) {
+      throw new ApiError(409, 'Tồn kho đã thay đổi. Tải lại trang và dùng mục Tồn kho để điều chỉnh.')
+    }
+    const sale = legacySnapshot ? previous.flashSale : null
+    // A legacy editor can submit the public price pair after the sale ends.
+    if (sale && sale.startsAt <= new Date() && data.price === sale.price && data.oldPrice === previous.price) {
+      data.price = previous.price
+      data.oldPrice = previous.oldPrice
+    }
     await tx.product.update({
       where: { id },
       data: {

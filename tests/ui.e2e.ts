@@ -43,7 +43,8 @@ const webglTest = test.extend<{ chromiumArgs: string[] }>({
 
 const layouts = [
   { name: 'desktop', width: 1440, height: 1000, compactMenu: false },
-  { name: 'tablet', width: 834, height: 1112, compactMenu: true },
+  { name: 'laptop', width: 1280, height: 900, compactMenu: false },
+  { name: 'tablet', width: 768, height: 1112, compactMenu: true },
   { name: 'mobile', width: 390, height: 844, compactMenu: true },
 ] as const
 
@@ -135,9 +136,9 @@ test('Tìm kiếm từ thanh điều hướng và lọc theo grade, kho và giá
   await visit(page, '/')
   await page.getByRole('button', { name: 'Tìm kiếm', exact: true }).click()
   const dialog = page.getByRole('dialog')
-  const keyword = dialog.getByRole('searchbox', { name: 'Từ khóa tìm kiếm' })
+  const keyword = dialog.getByRole('combobox', { name: 'Tìm kiếm sản phẩm' })
   await keyword.fill('Aerial')
-  await expect(dialog.getByRole('link', { name: 'Gundam Aerial' })).toBeVisible()
+  await expect(dialog.getByRole('option').filter({hasText:/Gundam Aerial/i}).first()).toBeVisible()
   await keyword.press('Enter')
   await expect(page).toHaveURL(/\/san-pham\?q=Aerial$/)
 
@@ -169,7 +170,8 @@ test('Khách giữ giỏ khi tải lại và đặt một đơn COD có FORGE10'
   const name = 'RX-78-2 Gundam'
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible()
   await page.getByRole('button', { name: `Thêm ${name} vào giỏ` }).click()
-  await page.getByRole('link', { name: 'Giỏ hàng, 1 sản phẩm' }).click()
+  await page.getByRole('button', { name: 'Giỏ hàng, 1 sản phẩm' }).click()
+  await page.getByRole('link', {name:'Xem giỏ hàng'}).click()
 
   const cart = page.getByRole('region', { name: 'Sản phẩm trong giỏ' })
   const quantity = cart.getByRole('status', { name: 'Số lượng' })
@@ -185,8 +187,17 @@ test('Khách giữ giỏ khi tải lại và đặt một đơn COD có FORGE10'
   await page.getByLabel('Người nhận').fill('Forge QA')
   await page.getByLabel('Số điện thoại').fill('0901234567')
   await page.getByLabel('Email', { exact: true }).fill('forge-ui-qa@example.test')
+  const next = page.getByRole('button',{name:'Tiếp tục',exact:true})
+  await next.click()
   await page.getByLabel('Tỉnh / thành phố').fill('Hà Nội')
   await page.getByLabel('Địa chỉ giao hàng').fill('123 Đường Kiểm thử')
+  await page.getByLabel('Phường / xã').fill('Ba Đình')
+  await page.getByRole('button',{name:'Chọn vị trí trên bản đồ'}).click()
+  await page.locator('.leaflet-container').click({position:{x:145,y:100}})
+  await expect(page.getByLabel('Tọa độ giao hàng')).toBeVisible()
+  await next.click()
+  await expect(page.locator('input[name=delivery]').first()).toBeChecked()
+  await next.click()
   await expect(page.getByRole('radio', { name: /COD/ })).toBeChecked()
   await page.getByLabel('Mã giảm giá').fill('FORGE10')
   await page.getByRole('button', { name: 'Áp dụng' }).click()
@@ -194,6 +205,7 @@ test('Khách giữ giỏ khi tải lại và đặt một đơn COD có FORGE10'
   await expect(totals.getByText('Giảm giá', { exact: true })).toBeVisible()
   await expect(totals.getByText(/268[.\s]500/)).toBeVisible()
   await checkNoOverflow(page)
+  await next.click()
   await screenshot(page, 'checkout-mobile', true)
 
   const submitted = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/forge' &&
@@ -208,7 +220,8 @@ test('Khách giữ giỏ khi tải lại và đặt một đơn COD có FORGE10'
   } })
   await expect(page.getByRole('heading', { name: 'Đã đặt hàng' })).toBeVisible()
   await expect(page.getByText(body.order.id, { exact: true })).toBeVisible()
-  await page.getByRole('link', { name: 'Giỏ hàng, 0 sản phẩm' }).click()
+  expect(body.order.latitude).toEqual(expect.any(Number))
+  await page.getByRole('button', { name: 'Giỏ hàng, 0 sản phẩm' }).click()
   await expect(page.getByRole('heading', { name: 'Giỏ hàng đang trống' })).toBeVisible()
 })
 
@@ -235,6 +248,18 @@ webglTest.describe('Chromium có WebGL', () => {
     await expect(viewer.locator('canvas').or(optionalLaunch)).toBeVisible({ timeout: 15_000 })
     if (await optionalLaunch.isVisible()) await optionalLaunch.click()
     await expect(viewer.locator('canvas')).toBeVisible({ timeout: 15_000 })
+    for (const name of ['Giáp đầy đủ','Khung bên trong','Lắp giáp','Tách cụm','X-quang','Giáp đầy đủ']) {
+      const mode=viewer.getByRole('button',{name,exact:true})
+      await mode.click()
+      await expect(mode).toHaveAttribute('aria-pressed','true')
+      if(name==='Lắp giáp'){
+        const slider=viewer.getByRole('slider',{name:/Tiến độ lắp/})
+        await slider.press('Home')
+        await expect(slider).toHaveValue('0')
+        await slider.press('End')
+        await expect(slider).toHaveValue('100')
+      }
+    }
     await viewer.getByRole('button', { name: 'Ánh sáng xưởng' }).click()
     await viewer.getByRole('button', { name: 'Đặt lại góc nhìn' }).click()
     await expect(viewer.getByRole('button', { name: 'Màu gốc' })).toBeAttached()

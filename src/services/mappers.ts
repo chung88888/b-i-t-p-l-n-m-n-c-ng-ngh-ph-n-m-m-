@@ -1,4 +1,5 @@
 import { type OrderStatus, type Prisma } from '@prisma/client'
+import { storefrontPricing } from './pricing'
 import { canCustomerCancel } from './commerce-rules'
 import { statuses, type Entry, type Order, type Product } from '../types/forge'
 
@@ -36,14 +37,14 @@ export function toOrder(order: Prisma.OrderGetPayload<{ include: typeof orderInc
 }
 
 export const productInclude = {
-  grade: true, series: true, brand: true, category: true, inventory: true,
+  grade: true, series: true, brand: true, category: true, inventory: true, flashSale: true,
   model: true, specification: true, images: { orderBy: { position: 'asc' } },
 } as const
 
-export function toProduct(row: Prisma.ProductGetPayload<{ include: typeof productInclude }>, rating: number): Product {
+export function toProduct(row: Prisma.ProductGetPayload<{ include: typeof productInclude }>, rating: number, now = new Date()): Product {
   return {
     id: row.id, sku: row.sku, name: row.name, grade: row.grade?.name ?? '', series: row.series?.name ?? '',
-    brand: row.brand.name, category: row.category.name, price: row.price, oldPrice: row.oldPrice,
+    brand: row.brand.name, category: row.category.name, ...storefrontPricing(row, now),
     stock: row.inventory?.stock ?? 0, sold: row.inventory?.sold ?? 0, rating,
     images: row.images.map(({ path }) => path), model: row.model?.path ?? null,
     scale: row.specification?.scale ?? '', height: row.specification?.height ?? 0,

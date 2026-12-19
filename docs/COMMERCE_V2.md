@@ -21,3 +21,17 @@
 Leaflet tải theo yêu cầu. Ghim có thể kéo hoặc đặt bằng cách chạm bản đồ. Trình duyệt chỉ hỏi quyền định vị khi khách bấm **Dùng vị trí của tôi**. Người dùng có thể tiếp tục bằng địa chỉ nhập tay. Các lớp gạch bản đồ trực tuyến hiển thị ghi công OpenStreetMap và dùng bộ nhớ đệm của trình duyệt. [Chính sách gạch bản đồ OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/)
 
 Để bật tìm kiếm địa chỉ và tra ngược, đặt `FORGE_GEOCODE_URL` thành URL HTTPS của dịch vụ geocoding được cấp quyền, tương thích đường dẫn `/search` và `/reverse` cùng định dạng JSONv2. Chỉ gửi tên đường/khu vực hoặc tọa độ khi người dùng chọn tra cứu. Máy chủ khóa và giới hạn toàn hệ thống một lần gọi mỗi giây, đồng thời lưu đệm kết quả trong 24 giờ. Máy chủ Nominatim công cộng bị chặn theo chính sách sử dụng của OpenStreetMap. [Chính sách sử dụng Nominatim](https://operations.osmfoundation.org/policies/nominatim/)
+
+## Flash sale
+
+Admin gửi `POST /api/forge` với `{ action: "flashSale", productId, sale: { price, startsAt, endsAt } }`. Hai mốc thời gian dùng ISO 8601 có múi giờ, ví dụ `2026-12-20T19:00:00+07:00`. `price` là số nguyên VND nhỏ hơn giá hiện hành của sản phẩm. Mỗi sản phẩm có một lịch. Gửi `sale: null` để bỏ lịch. Khi lưu, thời điểm kết thúc phải ở tương lai và sau thời điểm bắt đầu. Chỉ ADMIN hoạt động được sửa lịch.
+
+Trong snapshot và kết quả tìm kiếm, `flashSale` có dạng `{ price, startsAt, endsAt }` với thời gian UTC cho lịch hợp lệ chưa hết hạn, hoặc `null`. Trong khoảng từ lúc bắt đầu đến ngay trước lúc kết thúc, `price` là giá flash sale và `oldPrice` là giá gốc hiện hành. Máy chủ tính giá lúc báo giá và lúc tạo đơn, sau đó chụp giá giao dịch vào đơn. Thay đổi giá gốc xuống bằng hoặc dưới giá flash sale làm ưu đãi tự ngưng áp dụng. Sản phẩm giữ nguyên giá quản trị lưu trong cơ sở dữ liệu. Cửa hàng có thể dùng thời gian trong phản hồi để cập nhật đếm ngược và tải lại giá tại hai mốc.
+
+## Ảnh đánh giá
+
+Gửi `POST /api/reviews` bằng `FormData` cùng nguồn với các trường `productId`, `rating` (chuỗi số nguyên 1–5), `body` và `photo` tùy chọn. Chấp nhận một ảnh JPEG, PNG hoặc WebP tối đa 3 MiB. Máy chủ giải mã, thu nhỏ ảnh còn tối đa 1024 px mỗi chiều và lưu dưới dạng WebP đã loại metadata. Đặt `removePhoto=true` để xóa ảnh hiện có. Bỏ cả `photo` và `removePhoto` để giữ ảnh. Hành động JSON `review` cũ ở `POST /api/forge` tiếp tục nhận `productId`, `rating`, `body` và tùy chọn `removePhoto` kiểu boolean.
+
+Điều kiện mua hàng và kiểm duyệt áp dụng cho cả nội dung và ảnh. Phản hồi ghi là `{ ok: true }`. Snapshot chỉ trả `Review.photoUrl` hoặc `null`. Đường dẫn `GET /api/reviews/{id}/photo` trả WebP cho đánh giá đã duyệt của sản phẩm đang bán. ADMIN hoạt động có thể xem ảnh trước khi duyệt theo cùng đường dẫn có phiên đăng nhập. Khi hiển thị ảnh, dùng truy cập trực tiếp cùng nguồn hoặc Next Image với `unoptimized` để việc thu hồi kiểm duyệt có hiệu lực ngay. Không cần thư mục upload hoặc dịch vụ lưu ảnh bên ngoài.
+
+Server Node.js cần bản Sharp đi kèm bộ cài optional dependencies của Next.js để xử lý ảnh.

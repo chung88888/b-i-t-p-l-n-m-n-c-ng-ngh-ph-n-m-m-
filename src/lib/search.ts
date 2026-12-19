@@ -1,7 +1,7 @@
 import type { Product } from '../types/forge'
 
 export type SearchProduct = Pick<Product, 'name' | 'sku' | 'grade' | 'series' | 'category' | 'brand'>
-export type SearchHit = SearchProduct & Pick<Product, 'id' | 'price' | 'stock'> & { image?: string }
+export type SearchHit = SearchProduct & Pick<Product, 'id' | 'price' | 'stock' | 'flashSale'> & { image?: string; oldPrice?: number | null }
 export type SearchResponse = {
   products: SearchHit[]
   categories: string[]

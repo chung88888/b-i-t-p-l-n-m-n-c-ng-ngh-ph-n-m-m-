@@ -16,3 +16,7 @@ Playwright Chromium trên localhost:3000 chụp 69 ảnh tại /private/tmp/forg
 6. 37 sản phẩm có 37 ảnh minh họa. Gallery chỉ có một góc mỗi mẫu. Trang chi tiết có hai CTA đỏ cạnh tranh. Thiếu mega menu, drawer giỏ, sản phẩm vừa xem, combo, cảnh báo có hàng, điểm, ảnh review và trung tâm trợ giúp. Giá, mô tả, thông số và ngày phát hành là seed, phí vận chuyển mô phỏng. Chưa xác nhận nút chết cụ thể qua audit đọc, cần QA độc lập với DB riêng.
 
 Các phần đã nối backend cần giữ gồm tài khoản, giỏ, quote, checkout, wishlist, collection, reviews, quản lý sản phẩm, đơn, coupon và nội dung. Các tính năng chưa có sẽ được kiểm tra theo từng luồng, không suy ra từ HTTP 200.
+
+## Đối chiếu sau tích hợp 2.0
+
+Đã thay portal dạng tab bằng layout riêng, thêm tìm kiếm PostgreSQL, checkout 5 bước, lịch sử nghiệp vụ, báo cáo, viewer nhiều lớp, quản lý khuyến mãi và ảnh đánh giá. Danh mục vẫn dùng snapshot để lọc trên trình duyệt. Khi dữ liệu lớn cần chuyển phân trang catalog sang máy chủ. Đối chiếu phạm vi chạy thực tế và giới hạn trong TEST_REPORT.md.

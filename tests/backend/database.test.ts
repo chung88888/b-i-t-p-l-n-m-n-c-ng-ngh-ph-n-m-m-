@@ -1,5 +1,8 @@
 import 'dotenv/config'
 import { randomUUID } from 'node:crypto'
+import sharp from 'sharp'
+import { POST as postReview } from '../../src/app/api/reviews/route'
+import { GET as getReviewPhoto } from '../../src/app/api/reviews/[id]/photo/route'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { db } from '../../src/lib/db'
 import { rateLimit } from '../../src/lib/rate-limit'
@@ -14,8 +17,8 @@ import { forgeAction, type ActionInput } from '../../src/validators/forge'
 const requested = process.env.FORGE_DB_TEST === '1'
 if (requested) {
   const url = new URL(process.env.DATABASE_URL ?? '')
-  if (url.hostname !== '127.0.0.1' || !['55439', '55449'].includes(url.port) || url.pathname !== '/forge') {
-    throw new Error('Kiểm thử tích hợp yêu cầu PostgreSQL riêng ở cổng 55439 hoặc 55449.')
+  if (url.hostname !== '127.0.0.1' || !(url.port === '55438' && url.pathname === '/forge_qa' || ['55439', '55449'].includes(url.port) && url.pathname === '/forge')) {
+    throw new Error('Kiểm thử tích hợp yêu cầu PostgreSQL riêng ở cổng 55439, 55449 hoặc forge_qa ở 55438.')
   }
 }
 
@@ -25,7 +28,7 @@ vi.mock('../../src/auth', () => ({
   auth: async () => fakeSession.userId ? { user: { id: fakeSession.userId } } : null,
 }))
 
-describe.skipIf(!requested)('Forge PostgreSQL trên cổng 55439 hoặc 55449', () => {
+describe.skipIf(!requested)('Forge PostgreSQL QA riêng', () => {
   const id = `test-${randomUUID()}`
   const names = { brand: id, category: id }
   const product = `${id}-kit`
@@ -190,6 +193,88 @@ describe.skipIf(!requested)('Forge PostgreSQL trên cổng 55439 hoặc 55449', 
       { reason: 'ORDER', delta: -1, balance: before.stock - 1 },
       { reason: 'RETURN', delta: 1, balance: before.stock },
     ])
+  })
+
+  it('uses one scheduled price for the catalog, search and checkout while preserving the base price', async () => {
+    const salePrice = 399_000
+    const startsAt = new Date(Date.now() + 30_000).toISOString()
+    const endsAt = new Date(Date.now() + 120_000).toISOString()
+    const action = forgeAction.parse({
+      action: 'flashSale', productId: product, sale: { price: salePrice, startsAt, endsAt },
+    })
+    const lines = [{ productId: product, quantity: 1 }]
+    await expect(runAction(action, profile(user))).rejects.toMatchObject({ status: 403 })
+    await runAction(action, profile(admin, 'ADMIN'))
+    expect(await quote(lines, '')).toMatchObject({ subtotal: price })
+    expect((await search(sku)).products[0]).toMatchObject({
+      price, flashSale: { price: salePrice, startsAt, endsAt },
+    })
+
+    await db.flashSale.update({
+      where: { productId: product }, data: { startsAt: new Date(Date.now() - 60_000) },
+    })
+    const snapshotPrice = (await getSnapshot()).products.find(row => row.id === product)
+    expect(snapshotPrice).toMatchObject({ price: salePrice, oldPrice: price })
+    expect((await search(sku)).products[0]).toMatchObject({ price: salePrice, oldPrice: price })
+    const saleQuote = await quote(lines, '')
+    expect(saleQuote.subtotal).toBe(salePrice)
+    const request = input({ items: lines, code: '', expectedTotal: saleQuote.total })
+    const order = await checkout(request, user)
+
+    await db.flashSale.update({ where: { productId: product }, data: { endsAt: new Date(Date.now() - 1_000) } })
+    expect(await quote(lines, '')).toMatchObject({ subtotal: price })
+    expect((await search(sku)).products[0]).toMatchObject({ price, flashSale: null })
+    await runAction({
+      action: 'product', data: { ...snapshotPrice!, name: 'Mẫu kiểm thử', images: ['/images/forge-01.webp'] },
+    }, profile(admin, 'ADMIN'))
+    expect(await quote(lines, '')).toMatchObject({ subtotal: price })
+    expect((await checkout(request, user)).items[0].price).toBe(salePrice)
+    await expect(checkout({ ...request, requestId: randomUUID() }, user)).rejects.toMatchObject({ status: 409 })
+    await transitionOrder(order.id, 'CANCELLED')
+    await runAction({ action: 'flashSale', productId: product, sale: null }, profile(admin, 'ADMIN'))
+    expect(await db.flashSale.count({ where: { productId: product } })).toBe(0)
+    expect(await db.product.findUnique({ where: { id: product } })).toMatchObject({ price })
+  })
+
+  it('validates review uploads, hides raw bytes and enforces moderation on the image route', async () => {
+    const png = await sharp({
+      create: { width: 4, height: 3, channels: 3, background: '#0b4565' },
+    }).png().toBuffer()
+    function upload(bytes: Uint8Array<ArrayBuffer>) {
+      const form = new FormData()
+      form.set('productId', product)
+      form.set('rating', '5')
+      form.set('body', 'Mẫu ảnh đánh giá.')
+      form.set('photo', new File([bytes], 'fixture.png', { type: 'image/png' }))
+      return postReview(new Request('http://localhost/api/reviews', { method: 'POST', body: form }))
+    }
+    fakeSession.userId = admin
+    expect((await upload(new Uint8Array(png))).status).toBe(403)
+    fakeSession.userId = user
+    expect((await upload(new TextEncoder().encode('not a raster image'))).status).toBe(400)
+    expect((await upload(new Uint8Array(png))).status).toBe(200)
+    const review = await db.review.findUniqueOrThrow({ where: { userId_productId: { userId: user, productId: product } } })
+    const photoPath = `/api/reviews/${review.id}/photo`
+    const read = () => getReviewPhoto(new Request(`http://localhost${photoPath}`), { params: Promise.resolve({ id: review.id }) })
+    expect((await read()).status).toBe(404)
+    fakeSession.userId = admin
+    expect((await read()).status).toBe(200)
+    await runAction({ action: 'moderate', id: review.id, visible: true }, profile(admin, 'ADMIN'))
+    fakeSession.userId = ''
+    const photo = await read()
+    expect(photo.status).toBe(200)
+    expect(photo.headers.get('Content-Type')).toBe('image/webp')
+    expect(photo.headers.get('Cache-Control')).toContain('no-store')
+    expect(await sharp(Buffer.from(await photo.arrayBuffer())).metadata()).toMatchObject({ format: 'webp', width: 4, height: 3 })
+    expect((await getSnapshot()).reviews.find(row => row.id === review.id)).toEqual({
+      id: review.id, productId: product, body: review.body, rating: 5, visible: true, name: user, photoUrl: photoPath,
+    })
+
+    await runAction({ action: 'review', productId: product, rating: 5, body: 'Đã sửa.' }, profile(user))
+    expect((await read()).status).toBe(404)
+    expect(await db.reviewPhoto.count({ where: { reviewId: review.id } })).toBe(1)
+    await runAction({ action: 'review', productId: product, rating: 5, body: 'Đã bỏ ảnh.', removePhoto: true }, profile(user))
+    expect(await db.reviewPhoto.count({ where: { reviewId: review.id } })).toBe(0)
   })
 
   it('scopes addresses, orders, moderation, and admin data to the current session', async () => {

@@ -22,3 +22,10 @@ Tích hợp 2.0 — đã gộp b3ac13c và f8987f6. Chạy node scripts/qa.mjs n
 Tích hợp đợt 3 — đã gộp commerce af14ba8, UI 2106185 và 7b2e248. Đã gửi lỗi lint cho UI và commerce. Typecheck lần đầu vướng .next/types cũ sau chuyển route, đã lưu bản cũ trong /private/tmp và chạy next typegen. Chờ Admin, sửa lint 3D khi còn slot, sau đó build và QA. Spec QA đã bổ sung cập nhật các ca UI cũ. DB chính vẫn chưa migrate.
 
 Sau gián đoạn hạn mức, Orca tự tiếp tục UI, commerce và admin trên gpt-6.2-sol medium. Đã gộp 12be7d3 và hoàn tất UI. Agent 3D nhận follow-up ctx_37df8c6d77ff xử lý lint. Admin và commerce đang làm tiếp. Cấu hình Playwright mặc định localhost:3100, chạy node scripts/qa.mjs npm start -- --hostname localhost sau build cho DB forge_qa. Giữ máy chủ 1.0 trên cổng 3000 cho đến khi sẵn sàng thay thế. Cần QA độc lập và deploy migration lên forge sau khi xác minh.
+
+## Forge 2.0 · 19/12/2026
+Đã tích hợp UI 12be7d3, Viewer 999e9c8, Commerce 0d8c4b6, Admin ee53afb. Sau khi ba worker hết hạn mức, điều phối viên thu hồi thay đổi dở dang vào chung, triển khai trang quản trị, báo cáo, xuất tệp, flash sale, combo và ảnh đánh giá. DB forge_qa có đủ 3 migration. Vitest đạt 26/26 sau sửa validation, bản dựng production đạt. Chromium đạt 8 ca UI, 1 ca portal, 1 ca mua đồng thời (chuyển test SKU sang API quản trị). Đang kiểm tra lần cuối nhãn sáng, bảo vệ kho và lọc Flash sale trước khi triển khai DB chính. QA do điều phối viên thực hiện, chưa có Agent 5 độc lập.
+
+### Bản chạy cục bộ 2.0
+
+Lượt cuối đã qua lint, typecheck, production build và 2/2 ca portal gồm combo, bảo vệ kho và màu nhãn. Tổng cộng 11 ca Playwright khác nhau đạt qua các lượt. Xem docs/TEST_REPORT.md và docs/qa-2.0. Đã tạo forge_backup_v1_20261219 và chạy migrate deploy trên forge, đối chiếu dữ liệu khớp. Bản production cổng 3000 đã kiểm tra trang chủ, danh mục, chi tiết và đăng nhập admin. Không cần seed. Lưu ý thiếu Agent 5 độc lập, thiết bị thật và geocoding HTTPS, xem giới hạn trong báo cáo. Chỉ tiếp tục từ phần chưa xác minh, không ghi đè bằng worktree cũ.

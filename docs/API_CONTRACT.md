@@ -20,3 +20,9 @@ Agent 3 owns additive migration. Product.sku unique backfill, costPrice Int? and
 
 ### Tích hợp af14ba8
 Xem [hợp đồng thương mại](COMMERCE_V2.md) cho chi tiết. GET /api/search?q= giới hạn 100 ký tự. POST /api/forge nhận thêm deliveryMethod STANDARD, EXPRESS hoặc PICKUP và expectedTotal tùy chọn. resolveReturn dùng id và decision APPROVED hoặc REJECTED. Admin gọi saveProduct(data, actorId), transitionOrder(id, status, actorId) và resolveReturn(id, decision, actorId) sau khi xác thực quyền. Giá vốn chỉ đọc qua kênh quản trị.
+
+## Quản trị 2.0
+
+Session ADMIN đang hoạt động bắt buộc với mọi API dưới /api/admin. Phiên thiếu nhận 401, sai quyền nhận 403. POST /api/admin/mutations dùng JSON cùng nguồn, action product với data gồm sku, costPrice và lowStockThreshold. Khi sửa phải giữ đúng số tồn hiện tại. Dùng adjustStock với id và delta khác 0 để nhập xuất. API /api/forge cũ bỏ qua sku khi lưu sản phẩm. Dùng API mới để đặt SKU. Lịch flashSale và ảnh multipart tuân theo [Commerce](COMMERCE_V2.md).
+
+GET /api/admin/resources/{section}/export nhận format=csv hoặc xlsx, q, filter và ids phân cách bằng dấu phẩy. Tối đa 10.000 hàng cho danh sách. Với section reports, truyền preset, bucket, from, to, category, grade và series theo [quy ước báo cáo](ANALYTICS.md). Dữ liệu nhạy cảm không cache.

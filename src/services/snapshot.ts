@@ -20,7 +20,7 @@ export async function getSnapshot(): Promise<Snapshot> {
     db.banner.findMany({ select: { id: true, title: true, image: true, href: true }, orderBy: { createdAt: 'asc' } }),
     db.review.findMany({
       where: admin ? {} : { visible: true, product: activeProduct },
-      select: { id: true, productId: true, rating: true, body: true, visible: true, user: { select: { name: true } } },
+      select: { id: true, productId: true, rating: true, body: true, visible: true, user: { select: { name: true } }, photo: { select: { reviewId: true } } },
       orderBy: { createdAt: 'desc' },
     }),
     db.review.groupBy({ by: ['productId'], where: { visible: true }, _avg: { rating: true } }),
@@ -47,9 +47,12 @@ export async function getSnapshot(): Promise<Snapshot> {
     }) : [],
   ])
   const averages = new Map(ratings.map(({ productId, _avg }) => [productId, _avg.rating ?? 0]))
+  const now = new Date()
   return {
-    products: products.map((row) => toProduct(row, averages.get(row.id) ?? 0)),
-    categories, articles, banners, reviews: reviews.map(({ user: author, ...review }) => ({ ...review, name: author.name })),
+    products: products.map((row) => toProduct(row, averages.get(row.id) ?? 0, now)),
+    categories, articles, banners, reviews: reviews.map(({ user: author, photo, ...review }) => ({
+      ...review, name: author.name, photoUrl: photo ? `/api/reviews/${encodeURIComponent(review.id)}/photo` : null,
+    })),
     user, cart, wishlist: wishlist.map(({ productId }) => productId),
     collection: collection.map(({ status, ...entry }) => ({ ...entry, status: collectionStatuses[status] })),
     addresses, orders: orders.map(toOrder), customers, coupons,

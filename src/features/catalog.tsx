@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { useGuest } from '@/store/guest'
 
 const fields = [ ['category', 'Danh mục'], ['grade', 'Grade'], ['series', 'Series'], ['brand', 'Thương hiệu'], ['scale', 'Tỷ lệ'], ['difficulty', 'Độ khó'], ['detail', 'Độ chi tiết'], ['hours', 'Thời gian lắp'] ] as const
-const availability = [['stock', 'Còn hàng'], ['preorder', 'Đặt trước'], ['sale', 'Đang giảm giá'], ['accessories', 'Chỉ phụ kiện'], ['model', 'Có mô hình 3D']] as const
+const availability = [['stock', 'Còn hàng'], ['preorder', 'Đặt trước'], ['sale', 'Đang giảm giá'], ['flash','Flash sale'], ['accessories', 'Chỉ phụ kiện'], ['model', 'Có mô hình 3D']] as const
 const sorts = [['new', 'Mới nhất'], ['popular', 'Bán chạy'], ['asc', 'Giá tăng dần'], ['desc', 'Giá giảm dần'], ['rating', 'Đánh giá cao'], ['name', 'Tên A–Z']] as const
 const sortsBy: Record<string, (a: Product, b: Product) => number> = {
   new: (a, b) => b.createdAt.localeCompare(a.createdAt), popular: (a, b) => b.sold - a.sold, asc: (a, b) => a.price - b.price,
@@ -34,6 +34,7 @@ export function Catalog({ products, params }: { products: Product[]; params: Rec
     if (fields.some(([field]) => get(field) && String(product[field]) !== get(field))) return false
     if (get('stock') && product.stock <= 0) return false
     if (get('preorder') && !product.preorder) return false
+    if (get('flash') && product.flashSale?.price!==product.price) return false
     if (get('sale') && !(product.oldPrice && product.oldPrice > product.price)) return false
     if (get('accessories') && product.category === 'Mô hình') return false
     if (get('model') && !product.model) return false

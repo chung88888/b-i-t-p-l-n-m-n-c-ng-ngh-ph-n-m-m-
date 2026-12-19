@@ -18,7 +18,7 @@ export function ProductImage({ src, alt, sizes = '(max-width: 600px) 50vw, (max-
 }
 
 export function Price({ product }: { product: Product }) {
-  return <div className="price"><strong>{money(product.price)}</strong>{product.oldPrice !== null && product.oldPrice > product.price && <del>{money(product.oldPrice)}</del>}</div>
+  return <div className="price"><strong>{money(product.price)}</strong>{product.oldPrice !== null && product.oldPrice > product.price && <del>{money(product.oldPrice)}</del>}{product.flashSale?.price === product.price && <small style={{color:'#ff9898'}}>Flash sale · đến {new Date(product.flashSale.endsAt).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',dateStyle:'short',timeStyle:'short'})}</small>}</div>
 }
 
 export function ProductActions({ product }: { product: Product }) {

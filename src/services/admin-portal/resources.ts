@@ -15,7 +15,7 @@ export const exportLimit = 10_000
 export type Cell = string | number | null
 export type RowAction = { label: string; payload: Record<string, unknown>; confirm?: string }
 export type Row = {
-  id: string; cells: Cell[]; edit?: Record<string, unknown>; actions?: RowAction[];
+  id: string; cells: Cell[]; photo?: string; edit?: Record<string, unknown>; actions?: RowAction[];
   details?: { label: string; values: string[] }[]
 }
 export type Resource = {
@@ -37,11 +37,24 @@ const flag = (filter: string) => filter === 'yes' ? true : filter === 'no' ? fal
 const movementLabels = { ADJUSTMENT: 'Điều chỉnh', ORDER: 'Xuất đơn', CANCELLATION: 'Nhập do hủy', RETURN: 'Nhập hàng trả' }
 
 export async function getResource(
-  section: Section, { q, filter, page }: z.infer<typeof listQuery>, exportIds?: string[],
+  section: Section | 'flash-sales', { q, filter, page }: z.infer<typeof listQuery>, exportIds?: string[],
 ): Promise<Resource> {
   const text = find(q)
   const selected = exportIds?.length ? { in: exportIds } : undefined
-  const paging = exportIds ? { take: exportLimit } : { take: pageSize, skip: (page - 1) * pageSize }
+  const paging = exportIds ? { take: exportLimit, skip:0 } : { take: pageSize, skip: (page - 1) * pageSize }
+  if (section === 'flash-sales') {
+    const where = { id: selected, ...(q && { OR: [{ name: text }, { sku: text }] }) }
+    const [count, products] = await Promise.all([
+      db.product.count({where}), db.product.findMany({where,...paging,orderBy:alphabetical,include:{flashSale:true}})
+    ])
+    const local = (d:Date) => new Date(d.getTime()+25200000).toISOString().slice(0,16)
+    return { count, editor:'flashSale', columns:['Sản phẩm','SKU','Giá bán','Giá flash sale','Bắt đầu','Kết thúc'],
+      rows:products.map(({id,name,sku,price,flashSale:sale})=>({
+        id, cells:[name,sku,price,sale?.price??null,sale&&date(sale.startsAt),sale&&date(sale.endsAt)],
+        edit:{id,name,...(sale&&{price:sale.price,startsAt:local(sale.startsAt),endsAt:local(sale.endsAt)})},
+        actions:sale?[{label:'Gỡ lịch',confirm:'Gỡ lịch flash sale?',payload:{action:'flashSale',productId:id,sale:null}}]:[]
+      })) }
+  }
   if (section === 'products' || section === 'inventory' || section === 'models') {
     const inventoryIds = section === 'inventory' && (filter === 'low' || filter === 'out')
       ? await db.$queryRaw<{ id: string }[]>`
@@ -65,7 +78,7 @@ export async function getResource(
       } }),
     ])
     const rows = records.map(record => {
-      const product = toProduct(record, 0)
+      const product = toProduct({...record,flashSale:null}, 0)
       const row = { id: record.id }
       if (section === 'inventory') return {
         ...row, cells: [product.name, record.sku, product.stock, record.lowStockThreshold, product.sold,
@@ -179,18 +192,18 @@ export async function getResource(
     const where = { id: selected, visible: flag(filter), ...(q && { OR: [{ body: text }, { user: { name: text } }, { product: { name: text } }] }) }
     const [count, records] = await Promise.all([
       db.review.count({ where }), db.review.findMany({ where, ...paging, orderBy: newest,
-        include: { user: { select: { name: true } }, product: { select: { name: true } } } }),
+        include: { photo:{select:{reviewId:true}}, user: { select: { name: true } }, product: { select: { name: true } } } }),
     ])
     return { columns: ['Sản phẩm', 'Người viết', 'Điểm', 'Nội dung', 'Trạng thái'], count,
       filters: yesNo('Đang hiện', 'Đã ẩn'),
-      rows: records.map(review => ({ id: review.id, cells: [review.product.name, review.user.name, review.rating, review.body,
+      rows: records.map(review => ({ id: review.id, photo:review.photo ? '/api/reviews/'+encodeURIComponent(review.id)+'/photo':undefined, cells: [review.product.name, review.user.name, review.rating, review.body,
         review.visible ? 'Đang hiện' : 'Đã ẩn'], actions: [{ label: review.visible ? 'Ẩn' : 'Hiện',
         payload: { action: 'moderate', id: review.id, visible: !review.visible } }] })) }
   }
 
   if (section === 'articles') {
     const type = filter === 'guide' || filter === 'news' ? filter : undefined
-    const where = { id: selected, type, ...(q && { title: text }) }
+    const where: Prisma.ArticleWhereInput = { id: selected, type, ...(q && { title: text }) }
     const [count, records] = await Promise.all([
       db.article.count({ where }), db.article.findMany({ where, ...paging, orderBy: newest }),
     ])
